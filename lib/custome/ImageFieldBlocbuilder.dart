@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -203,13 +202,15 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
 
 
   Widget _buildPlaceholder() {
-    return CachedNetworkImage(
-      imageUrl: getImagePickerExistImageUrl(),
+    return Image(
+      image: Tools.demandeImageProvider(getImagePickerExistImageUrl()),
       width: 90,
       height: 90,
       fit: BoxFit.cover,
-      placeholder: (context, url) => const Center(child: CircularProgressIndicator()),
-      errorWidget: (context, url, error) => const Center(
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : const Center(child: CircularProgressIndicator()),
+      errorBuilder: (context, error, stackTrace) => const Center(
         child: Icon(Icons.image_not_supported_outlined, size: 40),
       ),
     );

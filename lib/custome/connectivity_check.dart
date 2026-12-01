@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'dart:developer' as developer;
 
+import 'package:telcabo/demo/demo_mode.dart';
+
 enum ConnectivityStatus { initial, connected, disconnected }
 
 class ConnectivityCubit extends Cubit<ConnectivityStatus> {
@@ -22,40 +24,42 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
 
     // Listen to connectivity changes
     _connectivitySubscription = _connectivity.onConnectivityChanged.listen((result) async {
-      if (result == ConnectivityResult.none) {
+      // connectivity_plus >= 6 returns a List; comparing it to `none` was always false.
+      if (result.contains(ConnectivityResult.none)) {
         developer.log('No network connection', name: 'ConnectivityCubit');
-        emit(ConnectivityStatus.disconnected);
+        _safeEmit(ConnectivityStatus.disconnected);
       } else {
         // Check if there is actual internet access
         final hasInternet = await _checkInternetAccess();
         if (hasInternet) {
           developer.log('Internet connected', name: 'ConnectivityCubit');
-          emit(ConnectivityStatus.connected);
+          _safeEmit(ConnectivityStatus.connected);
         } else {
           developer.log('No internet access (e.g., data exhausted)', name: 'ConnectivityCubit');
-          emit(ConnectivityStatus.disconnected);
+          _safeEmit(ConnectivityStatus.disconnected);
         }
       }
     });
 
     // Check the initial connectivity status
     final initialResult = await _connectivity.checkConnectivity();
-    if (initialResult == ConnectivityResult.none) {
+    if (initialResult.contains(ConnectivityResult.none)) {
       developer.log('Initial state: No network connection', name: 'ConnectivityCubit');
-      emit(ConnectivityStatus.disconnected);
+      _safeEmit(ConnectivityStatus.disconnected);
     } else {
       final hasInternet = await _checkInternetAccess();
       if (hasInternet) {
         developer.log('Initial state: Internet connected', name: 'ConnectivityCubit');
-        emit(ConnectivityStatus.connected);
+        _safeEmit(ConnectivityStatus.connected);
       } else {
         developer.log('Initial state: No internet access', name: 'ConnectivityCubit');
-        emit(ConnectivityStatus.disconnected);
+        _safeEmit(ConnectivityStatus.disconnected);
       }
     }
   }
 
   Future<bool> _checkInternetAccess() async {
+    if (DemoMode.enabled) return true;
     try {
       // Make a request to a reliable server (e.g., Google) with a timeout of 5 seconds
       final response = await http
@@ -79,11 +83,16 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
       final hasInternet = await _checkInternetAccess();
       developer.log("hasInternet: ${hasInternet}", name: 'ConnectivityCubit');
       if (hasInternet) {
-        emit(ConnectivityStatus.connected);
+        _safeEmit(ConnectivityStatus.connected);
       } else {
-        emit(ConnectivityStatus.disconnected);
+        _safeEmit(ConnectivityStatus.disconnected);
       }
     });
+  }
+
+  /// Async checks can finish after the cubit is closed (screen popped).
+  void _safeEmit(ConnectivityStatus status) {
+    if (!isClosed) emit(status);
   }
 
   @override

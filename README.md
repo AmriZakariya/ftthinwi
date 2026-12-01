@@ -1,17 +1,337 @@
-# demo
+# Telcabo FTTH — Field Technician App
 
-A new Flutter project.
+Flutter mobile app for **FTTH (fibre-to-the-home) installation crews**. Technicians receive their installation orders ("demandes"), schedule appointments, fill in the installation report with mandatory site photos and the customer's signature, and report blockages or cancellations — online or offline. Supervisors additionally re-assign orders between technicians.
 
-## Getting Started
+| | |
+|---|---|
+| Package / app id | `telcabo` / `com.castlit.telcabo.mobileapp` |
+| Version | 1.0.6+6 |
+| Platforms | Android (primary), iOS |
+| Backend | PHP REST API — `https://ftthinwi.castlit.com` (`Tools.baseUrl`) |
+| UI language | French |
 
-This project is a starting point for a Flutter application.
+---
 
-A few resources to get you started if this is your first Flutter project:
+## Table of contents
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)² 
+1. [Quick start](#quick-start)
+2. [Demo mode (no backend)](#demo-mode-no-backend)
+3. [Features & user flows](#features--user-flows)
+4. [Architecture](#architecture)
+5. [Business states](#business-states)
+6. [Backend API contract](#backend-api-contract)
+7. [Offline mode](#offline-mode)
+8. [Build & release](#build--release)
+9. [Security notes](#security-notes)
+10. [Known issues & roadmap](#known-issues--roadmap)
+11. [Maintenance log](#maintenance-log)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-    
+---
+
+## Quick start
+
+Requirements (tested on 2026-12-01):
+
+| Tool | Version |
+|---|---|
+| Flutter | 3.47.x stable (Dart 3.13) |
+| JDK | 17 |
+| Gradle wrapper | 8.14.3 |
+| Android Gradle Plugin | 8.11.1 |
+| Kotlin | 2.2.20 |
+
+```bash
+flutter pub get
+```
+
+```bash
+flutter run --dart-define=DEMO=true
+```
+
+Drop `--dart-define=DEMO=true` to run against the real backend.
+
+**Android Studio:** *Run → Edit Configurations → Additional run args* → `--dart-define=DEMO=true`.
+**VS Code:** add `"args": ["--dart-define=DEMO=true"]` to a Dart launch configuration.
+
+---
+
+## Demo mode (no backend)
+
+Demo mode turns the app into a self-contained sales demo: it works **fully offline**, needs no backend, no GPS fix and no Google service, and shows a "DÉMO" ribbon in the corner.
+
+### How it works
+
+| Concern | Real mode | Demo mode |
+|---|---|---|
+| HTTP API | Dio → backend | `DemoInterceptor` answers every request from `DemoBackend` (in-memory, ~600 ms simulated latency) |
+| Data | Backend MySQL | `lib/demo/demo_data.dart` (generated relative to today) |
+| Photos | `$baseUrl/img/demandes/<file>` | `assets/demo/photos/<field>.jpg` placeholders |
+| GPS / address | Geolocator + geocoding | Fixed position: Casablanca, Bd Zerktouni |
+| Connectivity | `google.com` probe | Always online |
+
+All HTTP clients are built through `Tools.createDio()`, which is the single place where the demo interceptor is plugged in. The fake backend is **stateful for the session**: planning, cancelling, completing or re-assigning a demande really changes its state, its comments and the counters in the drawer. Restarting the app resets the dataset.
+
+### Demo accounts
+
+Password for all accounts: **`demo`**. The login screen is pre-filled with the supervisor account in demo mode.
+
+| Login | Name | Role | Sees |
+|---|---|---|---|
+| `admin` | Superviseur Démo | Supervisor (`role_id=1`) | All 26 demandes + the *Affecter un utilisateur* dropdown |
+| `technicien` | Karim Alaoui | Technician | Own demandes only (13) |
+| `technicien2` | Sara Idrissi | Technician | Own demandes only (7) |
+| `technicien3` | Omar Tazi | Technician | Own demandes only (4) |
+
+Any other login or password shows the "login ou mot de passe incorrect" error, which lets you demo the failure case too.
+
+### Dataset coverage (26 demandes)
+
+Every state of the workflow is represented, along with the edge cases:
+
+| State (id) | # | What it demonstrates |
+|---|---|---|
+| Demandes en cours (1) | 4 | Fresh orders · very long name/address/description (layout) · **incomplete record** (no phone, no GPS, no offer, unassigned) |
+| Planifiée (11) | 3 | RDV today · RDV tomorrow · **overdue RDV** (yesterday) with comment |
+| Installation en cours (10) | 2 | **Partially filled** report (some photos already uploaded) |
+| Attente activation (7) | 2 | Complete report, provisioning *En attente* / *Échec* (coloured), sub-state |
+| Fin installation (8) | 3 | **Complete report**: 14 photos + signature, speeds, router serials, 1 Giga offer |
+| Blocage installation (12) | 2 | Blockage form: reason, cable/boîtier/GC fields, 10 trace/plan photos · partial blockage |
+| Intervention bloquée (9) | 2 | Sub-states *Accès immeuble refusé*, *Travaux en cours* |
+| Attente retour client (3) | 2 | Sub-states |
+| Client injoignable (4) | 2 | **3-comment call history** |
+| Contact erroné (5) | 1 | |
+| Doublon (6) | 1 | Duplicate of another order (same client) |
+| Annulation client (2) | 2 | Cancelled with reason |
+
+Customers are spread over 5 network "plaques" (Casablanca and Rabat) and 3 technicians, and 2 orders are unassigned. All names, phone numbers (`0600000xxx`), serials and IDs are **fictional**.
+
+### Suggested demo script (~5 min)
+
+1. Log in as `admin`. The list shows 26 colour-coded orders; open the drawer to show the per-state counters.
+2. Expand *Youssef Benali*: client details, the call button, and **Affecter un utilisateur** (re-assign to Sara).
+3. Tap **Planifier**, pick a date, then *Enregistrer*. The order moves to *Planifiée* and the comment badge increments.
+4. Drawer → *Fin installation* → tap the 👁 icon to show the photo gallery and signature.
+5. Tap the 🔧 icon on *Installation en cours* to show the guided report: dropdowns, QR/barcode scan for router serial/MAC, GPS capture, mandatory photos, signature pad.
+6. Drawer → *Blocage installation* → open one to show the blockage report.
+7. Log out and log in as `technicien` to show that a technician only sees their own orders.
+
+### Building a demo APK to install on a phone/tablet
+
+```bash
+flutter build apk --release --dart-define=DEMO=true
+```
+
+Output: `build/app/outputs/flutter-apk/app-release.apk`. The release build is signed with the debug key, which is fine for side-loading a demo but not for the Play Store.
+
+### Changing the demo data
+
+Edit `lib/demo/demo_data.dart`:
+- `users`: demo accounts
+- `etats()`: states and sub-states
+- `fieldOptions()`: dropdown values
+- `demandes()`: the orders
+
+Placeholder photos live in `assets/demo/photos/` (one JPG per photo field, named after the API field).
+
+---
+
+## Features & user flows
+
+```
+main ─► SplashPage (3.5 s, version) ─► logged in? ─┬─► DemandeList
+                                                   └─► LoginForm ─► DemandeList
+DemandeList
+ ├─ Drawer: filter by state (with counters), logout
+ ├─ End drawer: text search (client / state / phone)
+ ├─ Card ▸ 👁  ─► DetailIntervention (read-only, photo gallery)
+ ├─ Card ▸ 🔧  ─► InterventionForm ──(state 12)──► InterventionBlockageForm
+ └─ Card expanded ▸ Voir | Planifier ─► PlanificationForm
+                         | Annuler   ─► AnnulationForm
+                         | Intervention
+                         | Affecter un utilisateur (supervisor only)
+```
+
+| Screen | File | Purpose |
+|---|---|---|
+| Login | `lib/LoginWidget.dart` | Login / password, "remember me" |
+| Orders list | `lib/DemandeList.dart` | List, filters, search, FCM refresh, supervisor re-assignment |
+| Intervention report | `lib/Intervention.dart` | State, sub-state, offer, router, box type, position, provisioning, fibre/FAT/splitter/slimbox, speeds, GPS, MAC/serial (QR scan), 14 photos, signature |
+| Blockage report | `lib/Intervention_blockage.dart` | Blockage reason, cable/box/GC checklist, 8 trace photos + 2 plan photos |
+| Planning | `lib/Planification.dart` | Appointment date/time + comment |
+| Cancellation | `lib/Annulation.dart` | Cancellation comment |
+| Order header / gallery | `lib/ui/InterventionHeaderInfoWidget.dart` | Customer & order info, photo carousel |
+
+Push notifications (Firebase Cloud Messaging) trigger a refresh of the list when the backend assigns or updates an order.
+
+---
+
+## Architecture
+
+```
+lib/
+├── main.dart                  App bootstrap (Firebase, permissions, ref-data preload)
+├── Tools.dart                 Global state + API client + local cache + helpers
+├── ToolsExtra.dart            Location-service check
+├── demo/                      Demo mode (flag, fake data, fake backend)
+├── models/                    JSON models (Demande, Etat, FieldOptions…)
+├── custome/                   Custom form-bloc field widgets (image, QR, signature,
+│                              lat/long, connectivity cubit)
+├── ui/                        Shared widgets (header, drawer, loading, success)
+└── *.dart                     Screens (see table above)
+packages/flutter_form_bloc/    Vendored + patched form_bloc UI package (see below)
+```
+
+- **State management:** `flutter_form_bloc` / `form_bloc` (one `FormBloc` per screen) plus static globals in `Tools` (`selectedDemande`, `userId`, `roleId`, caches).
+- **Networking:** Dio 4 (pinned via `dependency_overrides`). Every client comes from `Tools.createDio()`, which sets timeouts and plugs in demo mode. Requests are `multipart/form-data`. Responses are JSON strings, or the literal `"000"` for success.
+- **Persistence:** `SharedPreferences` (session) plus JSON files in the app documents directory (`fileEtatsList.json`, `fileFieldOptions.json`, `fileDemandesList.json`, `fileTraitementList.json` = offline queue).
+- **Firebase:** Core + Messaging only (`lib/firebase_options.dart`, `android/app/google-services.json`).
+
+### Vendored package
+
+`flutter_form_bloc` is abandoned upstream at 0.31.0 and no longer compiles on recent Flutter, because `ThemeData.inputDecorationTheme` became `InputDecorationThemeData`. A patched copy lives in `packages/flutter_form_bloc` and is wired in through `dependency_overrides`. The only change is `InputDecorationTheme` → `InputDecorationThemeData` in `lib/src/theme/*` and `lib/src/utils/style.dart`. Medium-term, replace `form_bloc` (see roadmap).
+
+---
+
+## Business states
+
+Defined in `Tools` (ids must match the backend `etats` table):
+
+| id | Constant | Label | List colour |
+|---|---|---|---|
+| 1 | `EN_COURS` | Demandes en cours | grey |
+| 2 | `ANNULATION_CLIENT` | Annulation client | red |
+| 3 | `ATTENTE_RETOUR_CLIENT` | Attente retour client | yellow |
+| 4 | `CLIENT_INJOIGNABLE` | Client injoignable | yellow |
+| 5 | `CONTACT_ERRONE` | Contact erroné | red |
+| 6 | `DOUBLON` | Doublon | red |
+| 7 | `ATTENTE_ACTIVATION` | Attente activation | green |
+| 8 | `FIN_INSTALLATION` | Fin installation | teal (shows *État provisioning*) |
+| 9 | `INTERVENTION_BLOQUEE` | Intervention bloquée | red |
+| 10 | `INSTALLATION_EN_COURS` | Installation en cours | green |
+| 11 | `PLANIFIEE` | Planifiée | orange |
+| 12 | `BLOCAGE_INSTALLATION` | Blocage installation | red (opens the blockage form) |
+
+Roles: `role_id == "1"` = supervisor (can re-assign). Anything else = technician.
+
+---
+
+## Backend API contract
+
+Base URL: `Tools.baseUrl`. All POST bodies are `multipart/form-data`.
+
+| Method & path | Request fields | Response |
+|---|---|---|
+| `POST /users/login_android` | `username`, `password`, `registration_id` (FCM token), `fcm_token` | `{id, name, role_id, user_list:[{id,name,email,role}]}`; `id=0` on failure |
+| `GET /etats/liste_etats` | – | `{etat:[{id,name,sousEtat:[{id,name}]}]}` |
+| `GET /traitements/getFieldsOptions` | – | `[{key,label,options:[{id,name,couleur?:{couleur}}]}]` with keys `offre, article, boite_type, position, etat_provisioning, plaque, substatut` |
+| `POST /demandes/get_demandes` | `user_id` | `{demandes:[Demande]}` |
+| `POST /demandes/get_demandes_byid` | `demande_id` | `{demandes:[Demande]}` |
+| `POST /traitements/add_mobile` | `demande_id`, `user_id`, `date`, `currentAddress`, `Traitement[...]`, photo files (`p_*`, `signature`), `isOffline?` | `"000"` |
+| `POST /traitements/blockage_mobile` | `Traitement[etat_id]`, `Blockage[...]`, photo files (`p_trace_*`, `p_position_plan_*`) | `"000"` |
+| `POST /demandes/planifier_mobile` | `demande_id`, `date_rdv` (`yyyy-MM-dd HH:mm:ss`), `commentaire` | `"000"` |
+| `POST /demandes/annuler_mobile` | `demande_id`, `commentaire` | `"000"` |
+| `POST /traitements/send_mail` | `demande_id` | `"000"` |
+| `POST /affectations/affecter_mobile` | `User[id]`, `Demande[id]`, `CurrentUser[id]` | `"000"` |
+| `GET /img/demandes/<file>` | – | Photo |
+
+`Demande` fields are listed in `lib/models/response_get_demandes.dart`. All values are strings; `commentaires` is a list of `{id,user_id,demande_id,commentaire,created}`.
+
+---
+
+## Offline mode
+
+1. Before each submit, the app checks connectivity (`Tools.tryConnection`).
+2. When offline, the form payload is appended to `fileTraitementList.json`. Photos are stored as `localPath;;fileName`. The user sees *Enregistré avec succès*, or an explicit error if the write failed.
+3. When connectivity comes back (`ConnectivityCubit`), `Tools.readFileTraitementList()` replays the queue by `data_source` (INTERVENTION / BLOCkAGE / PLANIFICATION / ANNULATION) and keeps only the items that failed. A guard prevents concurrent replays.
+4. Reference data and the last order list are cached locally and used as fallback.
+
+---
+
+## Build & release
+
+```bash
+flutter build apk --release
+```
+
+```bash
+flutter build appbundle --release
+```
+
+```bash
+flutter build ipa
+```
+
+- **Signing:** `android/app/build.gradle` still signs release with the **debug key** (TODO). Add a release keystore and `key.properties` before publishing.
+- **Version:** bump `version:` in `pubspec.yaml`. `versionCode`/`versionName` in `build.gradle` are hard-coded and should be switched to `flutter.versionCode` / `flutter.versionName`.
+- **App icon:** `flutter pub run flutter_launcher_icons`.
+- **Rebranding for a new client:** change `Tools.baseUrl`, the colours (`Tools.colorPrimary/Secondary`), `assets/logo.png` / `assets/icon.png`, the app id/namespace in `android/app/build.gradle`, the iOS bundle id, the Firebase project (`flutterfire configure`) and the hard-coded call-routing number in `InterventionHeaderInfoWidget.dart` / `DemandeList.dart` (`tel://0665501780,…`).
+
+---
+
+## Security notes
+
+- **Google service-account private key** was bundled in the app (`assets/service-account.json`) and committed to git. It has been removed from the app and from the working tree, but **it is still in the git history: revoke/rotate it in Google Cloud IAM.** The app used it to mint an FCM OAuth token on the device and send it to the backend as `fcm_token`. It now sends the FCM registration token instead. **The backend must generate the FCM HTTP v1 token server-side** for push notifications to keep working.
+- **TLS:** the "accept every certificate" override is now limited to debug builds.
+- **Credentials:** hard-coded login/password pre-fill removed (only demo accounts are pre-filled, in demo mode).
+- Remaining: auth is a plain `user_id` sent with each request (no token/session). Consider a token-based API before onboarding a new client.
+
+---
+
+## Known issues & roadmap
+
+High-severity bugs were fixed in this pass (see the maintenance log). The items below are known and **not yet fixed**.
+
+**Medium**
+- FCM `onMessage`/`onMessageOpenedApp` listeners in `DemandeList` are never cancelled and call `setState` without a `mounted` check; they stack up after each re-login.
+- Each form screen creates its own `ConnectivityCubit` (the replay is now guarded, but several google.com probes still run every 30 s).
+- `numSlimboxTextField` is shown in the intervention form but not added to the bloc, so `Traitement[num_slimbox]` is never sent.
+- The `plaque` dropdown is not pre-filled from `plaque_id`.
+- `updateInputsFromDemande()` is `async void` and races `emitLoaded()`.
+- Blockage text fields (cable/boîtier/tube) are not pre-filled from the demande.
+
+**Low**
+- Planification/Annulation send a literal `"commentaire_sup"` placeholder.
+- Success check is `== "000"` in Planification/Annulation but `contains("000")` elsewhere.
+- Annulation never reaches `emitSuccess` (`etape` is never parsed); it always shows the "same step" success dialog.
+- Card "Offre tarifaire" shows the offer id, not its name.
+- `QrScannerTextFieldBlocBuilder` checks `name == "adresse_mac"` but the bloc is named `Traitement[adresse_mac]`, so MAC auto-formatting never runs.
+- Logout only clears `isOnline` (user id, role and cached list stay).
+- `getDemandes` is called twice on list load. The intervention screen rebuilds every second (clock timer).
+- Dead/test code: `TestWatermark.dart`, `UploadTest.dart`, parts of `NotificationExample.dart`, large commented-out blocks, many unused imports (`flutter analyze`: ~190 infos/warnings, 0 errors).
+- `assets/images/` contains ~39 MB of unused design files and zips (not bundled, but they bloat the repo).
+
+**Roadmap (recommended before selling to a new client)**
+1. Release signing, versioning from pubspec, CI build (GitHub Actions).
+2. Server-side FCM token, token-based auth, HTTPS-only.
+3. Fix the medium issues above; delete dead code; get `flutter analyze` clean.
+4. Replace the abandoned `form_bloc` stack and move off Dio 4 / `google_sign_in` 5 / `flare_flutter` git fork; upgrade `permission_handler`, `package_info_plus`, `connectivity_plus`.
+5. Extract an `ApiClient` + repository layer from `Tools` (static globals) and add unit tests (the demo backend is a ready-made test double).
+6. Make branding and the base URL configurable per client (`--dart-define` / flavors).
+
+---
+
+## Maintenance log
+
+### 2026-12 — Revival for new-client demo
+- **Build:**
+  - Gradle 8.5 → 8.14.3, AGP 8.3.2 → 8.11.1, Kotlin 2.0.20 → 2.2.20; NDK pin removed
+  - `font_awesome_flutter` 11, `geolocator` 13 (`uuid` override for `form_bloc`)
+  - `flutter_form_bloc` vendored and patched
+  - `googleapis_auth` removed
+- **Demo mode:** `--dart-define=DEMO=true`, fake backend, 26-demande dataset, placeholder photos, DÉMO ribbon.
+- **Fixes:**
+  - Offline queue never reached: geocoding failure no longer aborts the submit. Planification/Annulation now write to the real queue file. Write failures are reported.
+  - Crash when re-submitting an order whose photos are already on the server (`MultipartFile.fromFileSync("")`).
+  - Crash on `Text(state.failureResponse!)` with a null message.
+  - Blockage photo validators checked the wrong fields.
+  - `role_id` was saved as the user name, so supervisors lost the re-assignment UI after a restart. `user_list` is now persisted.
+  - Concurrent offline-queue replays (double send / overwrite).
+  - `connectivity_plus` 6 list comparison (offline was never detected from the stream). `emit` after `close`.
+  - Supervisor dropdown assertion when the order is unassigned or the list is empty. The re-assignment now rolls back on failure.
+  - Crash when the `commentaires` key is missing, or the offer id is empty or unknown. Malformed `date_rdv` is now handled.
+  - Dropdowns were never required (empty-string ids).
+  - Dates sent with single-digit seconds (`HH:mm:s` → `HH:mm:ss`).
+  - Header showed MAC address under "Ville" and RDV date under "Créé le".
+  - Signature no longer required when one is already on file.
+  - HTTP timeouts added: the app previously hung on the splash screen when the backend was down.
+- **Security:** service-account key removed from the app, TLS override limited to debug, hard-coded credentials removed.

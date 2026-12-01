@@ -28,7 +28,8 @@ final GlobalKey<ScaffoldState> formStepperScaffoldKey =
 class AnnulationFormBloc extends FormBloc<String, String> {
 
   Directory dir = Directory("");
-  File fileTraitementList = File("");
+  // Shared offline queue file, initialised in Tools.initFiles().
+  File get fileTraitementList => Tools.fileTraitementList;
 
   /* Form Fields */
 
@@ -98,7 +99,7 @@ class AnnulationFormBloc extends FormBloc<String, String> {
     Response apiRespon;
     try {
       print("**************doPOST***********");
-      Dio dio = new Dio();
+      Dio dio = Tools.createDio();
       dio.interceptors.add(CustomInterceptor());
       dio.interceptors.add(dioLoggerInterceptor);
 
@@ -154,7 +155,7 @@ class AnnulationFormBloc extends FormBloc<String, String> {
     print('onSubmittinga ${state.toJson()}');
 
     try {
-      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:s');
+      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       final String dateNowFormatted = formatter.format(DateTime.now());
       String currentAddress = "";
 
@@ -216,15 +217,18 @@ class AnnulationFormBloc extends FormBloc<String, String> {
         }
       } else {
         print('No internet :( Reason:');
-        writeToFileTraitementList(formDateValues);
+        final bool savedOffline = await writeToFileTraitementList(formDateValues);
         commentaireTextField.updateValue("");
-        emitFailure(failureResponse: "sameStep");
+        emitFailure(
+            failureResponse: savedOffline
+                ? "sameStep"
+                : "Échec de l'enregistrement hors ligne");
         // emitSuccess();
       }
 
       // readJson();
     } catch (e) {
-      emitFailure();
+      emitFailure(failureResponse: "Une erreur est survenue : $e");
     }
 
     if (state.currentStep == 0) {
@@ -285,7 +289,7 @@ class CustomInterceptor extends Interceptor {
       String? redirectUrl = response.headers.value('location');
       if (redirectUrl != null) {
         // Make a new request to the redirected URL
-        var dio = Dio();
+        var dio = Tools.createDio();
         var newResponse = await dio.post(
           redirectUrl,
           data: response.requestOptions.data,
@@ -378,7 +382,7 @@ class _AnnulationFormState extends State<AnnulationForm>
                     title: "WhatssApp",
                     iconColor: Colors.white,
                     bubbleColor: Colors.blue,
-                    icon: FontAwesomeIcons.whatsapp,
+                    icon: FontAwesomeIcons.whatsapp.data,
                     titleStyle: TextStyle(
                         fontSize: 16, color: Colors.white),
                     onPress: () async {
@@ -460,7 +464,7 @@ class _AnnulationFormState extends State<AnnulationForm>
                 iconColor: Tools.colorSecondary,
 
                 // Flaoting Action button Icon
-                iconData: FontAwesomeIcons.whatsapp,
+                iconData: FontAwesomeIcons.whatsapp.data,
                 backGroundColor: Colors.white,
               ),
 
@@ -578,7 +582,7 @@ class _AnnulationFormState extends State<AnnulationForm>
                       );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(state.failureResponse!)));
+                          SnackBar(content: Text(state.failureResponse ?? "Une erreur est survenue")));
                     }
                   },
                   onSubmissionFailed: (context, state) {

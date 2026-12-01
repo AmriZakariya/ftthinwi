@@ -269,7 +269,7 @@ class Demande {
       created: json['created'] ?? '',
       etatName: json['etat_name'] ?? '',
       plaqueName: json['plaque_name'] ?? '',
-      commentaires: (json['commentaires'] as List<dynamic>)
+      commentaires: ((json['commentaires'] as List<dynamic>?) ?? const [])
           .map((comment) => Commentaire.fromJson(comment))
           .toList(),
     );

@@ -28,7 +28,8 @@ final GlobalKey<ScaffoldState> formStepperScaffoldKey =
 class PlanificationFormBloc extends FormBloc<String, String> {
 
   Directory dir = Directory("");
-  File fileTraitementList = File("");
+  // Shared offline queue file, initialised in Tools.initFiles().
+  File get fileTraitementList => Tools.fileTraitementList;
 
   /* Form Fields */
   final dateRdvInputFieldBLoc = InputFieldBloc<DateTime?, Object>(
@@ -38,7 +39,7 @@ class PlanificationFormBloc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:s');
+      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       final String formatted = formatter.format(value ?? DateTime.now());
       return formatted;
     },
@@ -58,8 +59,9 @@ class PlanificationFormBloc extends FormBloc<String, String> {
     String? selectedRdvDate = Tools.selectedDemande?.dateRdv;
     if (selectedRdvDate?.isNotEmpty == true) {
       print("selected rdvDate ==> ${selectedRdvDate}");
-      var parsedDate = DateTime.parse(selectedRdvDate!);
-      dateRdvInputFieldBLoc.updateValue(parsedDate);
+      // A malformed date used to crash the screen.
+      final parsedDate = DateTime.tryParse(selectedRdvDate!);
+      if (parsedDate != null) dateRdvInputFieldBLoc.updateValue(parsedDate);
     }
 
     commentaireTextField.updateValue(Tools.selectedDemande?.commentaire ?? "");
@@ -112,7 +114,7 @@ class PlanificationFormBloc extends FormBloc<String, String> {
     Response apiRespon;
     try {
       print("**************doPOST***********");
-      Dio dio = new Dio();
+      Dio dio = Tools.createDio();
       dio.interceptors.add(CustomInterceptor());
       dio.interceptors.add(dioLoggerInterceptor);
 
@@ -168,7 +170,7 @@ class PlanificationFormBloc extends FormBloc<String, String> {
     print('onSubmittinga ${state.toJson()}');
 
     try {
-      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:s');
+      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       final String dateNowFormatted = formatter.format(DateTime.now());
       String currentAddress = "";
 
@@ -217,11 +219,14 @@ class PlanificationFormBloc extends FormBloc<String, String> {
         }
       } else {
         print('No internet :( Reason:');
-        writeToFileTraitementList(formDateValues);
-        emitFailure(failureResponse: "sameStep");
+        final bool savedOffline = await writeToFileTraitementList(formDateValues);
+        emitFailure(
+            failureResponse: savedOffline
+                ? "sameStep"
+                : "Échec de l'enregistrement hors ligne");
       }
     } catch (e) {
-      emitFailure();
+      emitFailure(failureResponse: "Une erreur est survenue : $e");
     }
 
     if (state.currentStep == 0) {
@@ -284,7 +289,7 @@ class CustomInterceptor extends Interceptor {
       String? redirectUrl = response.headers.value('location');
       if (redirectUrl != null) {
         // Make a new request to the redirected URL
-        var dio = Dio();
+        var dio = Tools.createDio();
         var newResponse = await dio.post(
           redirectUrl,
           data: response.requestOptions.data,
@@ -410,7 +415,7 @@ class _PlanificationFormState extends State<PlanificationForm>
                       title: "WhatssApp",
                       iconColor: Colors.white,
                       bubbleColor: Colors.blue,
-                      icon: FontAwesomeIcons.whatsapp,
+                      icon: FontAwesomeIcons.whatsapp.data,
                       titleStyle: TextStyle(
                           fontSize: 16, color: Colors.white),
                       onPress: () async {
@@ -493,7 +498,7 @@ class _PlanificationFormState extends State<PlanificationForm>
                   iconColor: Tools.colorSecondary,
 
                   // Flaoting Action button Icon
-                  iconData: FontAwesomeIcons.whatsapp,
+                  iconData: FontAwesomeIcons.whatsapp.data,
                   backGroundColor: Colors.white,
                 ),
 
@@ -608,7 +613,7 @@ class _PlanificationFormState extends State<PlanificationForm>
                         );
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(state.failureResponse!)));
+                            SnackBar(content: Text(state.failureResponse ?? "Une erreur est survenue")));
                       }
                     },
                     onSubmissionFailed: (context, state) {

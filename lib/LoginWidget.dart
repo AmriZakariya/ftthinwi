@@ -1,17 +1,17 @@
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:telcabo/DemandeList.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/demo/demo_mode.dart';
 import 'package:telcabo/ui/LoadingDialog.dart';
 
 class LoginFormBloc extends FormBloc<String, String> {
   final loginTextFieldBloc = TextFieldBloc(
-    // initialValue: !kReleaseMode ?  "Admin" : "",
-    initialValue: !kReleaseMode ?  "0619993849" : "",
+    // Demo accounts are documented in README.md (password: "demo").
+    initialValue: DemoMode.enabled ? "admin" : "",
     validators: [
       FieldBlocValidators.required,
       // FieldBlocValidators.email,
@@ -19,7 +19,7 @@ class LoginFormBloc extends FormBloc<String, String> {
   );
 
   final passwordTextFieldBloc = TextFieldBloc(
-    initialValue: !kReleaseMode ?  "aa" : "",
+    initialValue: DemoMode.enabled ? "demo" : "",
     validators: [
       FieldBlocValidators.required,
     ],
@@ -142,7 +142,7 @@ class LoginForm extends StatelessWidget {
                       LoadingDialog.hide(context);
 
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(state.failureResponse!)));
+                          SnackBar(content: Text(state.failureResponse ?? "Une erreur est survenue")));
                     },
                     child: Center(
                       child: SingleChildScrollView(

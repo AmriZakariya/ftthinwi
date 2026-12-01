@@ -117,8 +117,9 @@ class InterventionHeaderInfoClientWidget extends StatelessWidget {
                     // City (Ville)
                     InfoItemWidget(
                       icon: const FaIcon(FontAwesomeIcons.city, size: 18),
-                      title: "Ville :",
-                      description: demande?.adresseMac ?? "N/A", // Display city
+                      // Was showing the router MAC address under "Ville".
+                      title: "Adresse :",
+                      description: demande?.adresseComplement1 ?? "N/A",
                     ),
                     const SizedBox(height: 20.0),
 
@@ -193,7 +194,7 @@ class InterventionHeaderInfoProjectWidget extends StatelessWidget {
               ),
             ),
             Text(
-              'Créé le : ${demande?.dateRdv ?? ""}',
+              'Créé le : ${demande?.created ?? ""}',
               // Display client name or empty if null
               style: const TextStyle(
                 color: Colors.black,
@@ -421,7 +422,7 @@ class InterventionHeaderImagesWidget extends StatelessWidget {
                   child: Icon(Icons.image_not_supported_outlined),
                 );
               },
-              image: CachedNetworkImageProvider(
+              image: Tools.demandeImageProvider(
                 "${Tools.baseUrl}/img/demandes/$imagePath",
               ),
             ),
@@ -526,7 +527,7 @@ class InterventionHeaderImagesWidget extends StatelessWidget {
                                   ),
                                 );
                               },
-                              image: CachedNetworkImageProvider(
+                              image: Tools.demandeImageProvider(
                                   imageModelTest.selectedImage ?? ""),
                             ),
                           ),
@@ -1066,7 +1067,7 @@ class FullScreenImageWidget extends StatelessWidget {
         title: Text(title),
       ),
       body: PhotoView(
-        imageProvider: CachedNetworkImageProvider(imagePath),
+        imageProvider: Tools.demandeImageProvider(imagePath),
       ),
       // Image.network(
       // imagePath,

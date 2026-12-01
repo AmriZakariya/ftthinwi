@@ -128,9 +128,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -142,9 +142,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -156,9 +156,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -170,9 +170,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -184,9 +184,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -198,9 +198,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -212,9 +212,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -226,9 +226,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -240,9 +240,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -254,9 +254,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -319,7 +319,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
         final fieldBloc = fieldBlocMapping[mapKey];
         if (fieldBloc != null) {
           jsonMapContent[mapKey] =
-          "${fieldBloc.value?.path};;${fieldBloc.value?.name}";
+          fieldBloc.value == null
+              ? null
+              : "${fieldBloc.value?.path};;${fieldBloc.value?.name}";
         }
       }
 
@@ -428,7 +430,7 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
 
     try {
       print("[INFO] Sending POST request to /traitements/blockage_mobile");
-      Dio dio = Dio()
+      Dio dio = Tools.createDio()
         ..interceptors.add(CustomInterceptor())
         ..interceptors.add(dioLoggerInterceptor);
 
@@ -526,7 +528,7 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
     print('onSubmittinga ${state.toJson()}');
 
     try {
-      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:s');
+      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       final String dateNowFormatted = formatter.format(DateTime.now());
       String currentAddress = "";
 
@@ -584,14 +586,17 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
         }
       } else {
         print('No internet :( Reason:');
-        emitFailure(failureResponse: "sameStep");
-        writeToFileTraitementList(formDateValues);
+        final bool savedOffline = await writeToFileTraitementList(formDateValues);
+        emitFailure(
+            failureResponse: savedOffline
+                ? "sameStep"
+                : "Échec de l'enregistrement hors ligne");
         // emitSuccess();
       }
 
       // readJson();
     } catch (e) {
-      emitFailure();
+      emitFailure(failureResponse: "Une erreur est survenue : $e");
     }
   }
 
@@ -611,11 +616,11 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
     dropdown.updateItems(fieldOptionGroup.options);
 
     // Update the selected value if a matching ID exists
-    if (selectedId != null) {
-      var selectedOption = fieldOptionGroup.options.firstWhere(
-        (option) => option.id == selectedId,
-      );
-      dropdown.updateValue(selectedOption);
+    if (selectedId != null && selectedId.isNotEmpty) {
+      // Unknown/empty ids used to throw and abort the whole prefill.
+      final matches =
+          fieldOptionGroup.options.where((option) => option.id == selectedId);
+      if (matches.isNotEmpty) dropdown.updateValue(matches.first);
     }
   }
 
@@ -656,16 +661,16 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
 
   void updateValidatorFromDemande() {
     final validatorMappings = {
-      pTraceAvant_1_inputFieldBloc: Tools.selectedDemande?.pRouteurAllume,
-      pTraceAvant_2_inputFieldBloc: Tools.selectedDemande?.pTestSignalViaPm,
-      pTraceAvant_3_inputFieldBloc: Tools.selectedDemande?.pPriseAvant,
-      pTraceAvant_4_inputFieldBloc: Tools.selectedDemande?.pPriseApres,
-      pTraceApres_1_InputFieldBloc: Tools.selectedDemande?.pPassageCableAvant,
-      pTraceApres_2_InputFieldBloc: Tools.selectedDemande?.pPassageCableApres,
-      pTraceApres_3_InputFieldBloc: Tools.selectedDemande?.pCassetteRecto,
-      pTraceApres_4_InputFieldBloc: Tools.selectedDemande?.pCassetteVerso,
-      pPositionPlan_1_InputFieldBloc: Tools.selectedDemande?.pSpeedTest,
-      pPositionPlan_2_FieldBloc: Tools.selectedDemande?.pDosRouteurCin,
+      pTraceAvant_1_inputFieldBloc: Tools.selectedDemande?.pTraceAvant1,
+      pTraceAvant_2_inputFieldBloc: Tools.selectedDemande?.pTraceAvant2,
+      pTraceAvant_3_inputFieldBloc: Tools.selectedDemande?.pTraceAvant3,
+      pTraceAvant_4_inputFieldBloc: Tools.selectedDemande?.pTraceAvant4,
+      pTraceApres_1_InputFieldBloc: Tools.selectedDemande?.pTraceApres1,
+      pTraceApres_2_InputFieldBloc: Tools.selectedDemande?.pTraceApres2,
+      pTraceApres_3_InputFieldBloc: Tools.selectedDemande?.pTraceApres3,
+      pTraceApres_4_InputFieldBloc: Tools.selectedDemande?.pTraceApres4,
+      pPositionPlan_1_InputFieldBloc: Tools.selectedDemande?.pPositionPlan1,
+      pPositionPlan_2_FieldBloc: Tools.selectedDemande?.pPositionPlan2,
     };
 
     validatorMappings.forEach((fieldBloc, value) {
@@ -681,7 +686,8 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
     };
 
     dropdownMappings.forEach((dropdownBloc, selectedId) {
-      if (selectedId != null) {
+      // Model fields default to "", so only a real value makes it optional.
+      if (selectedId != null && selectedId.isNotEmpty) {
         print("Removing validators for dropdown: ${dropdownBloc.name}");
         dropdownBloc.removeValidators([FieldBlocValidators.required]);
       }
@@ -714,7 +720,7 @@ class CustomInterceptor extends Interceptor {
       String? redirectUrl = response.headers.value('location');
       if (redirectUrl != null) {
         // Make a new request to the redirected URL
-        var dio = Dio();
+        var dio = Tools.createDio();
         var newResponse = await dio.post(
           redirectUrl,
           data: response.requestOptions.data,
@@ -855,7 +861,7 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
                                 title: "WhatssApp",
                                 iconColor: Colors.white,
                                 bubbleColor: Colors.blue,
-                                icon: FontAwesomeIcons.whatsapp,
+                                icon: FontAwesomeIcons.whatsapp.data,
                                 titleStyle: TextStyle(
                                     fontSize: 16, color: Colors.white),
                                 onPress: () async {
@@ -939,7 +945,7 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
                             iconColor: Tools.colorSecondary,
 
                             // Flaoting Action button Icon
-                            iconData: FontAwesomeIcons.whatsapp,
+                            iconData: FontAwesomeIcons.whatsapp.data,
                             backGroundColor: Colors.white,
                           ));
                     }),
@@ -1058,7 +1064,7 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
                         );
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(state.failureResponse!)));
+                            SnackBar(content: Text(state.failureResponse ?? "Une erreur est survenue")));
                       }
                     },
                     onSubmissionFailed: (context, state) {

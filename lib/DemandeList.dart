@@ -557,7 +557,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
                                                         backgroundColor:
                                                             Colors.teal,
                                                         icon: FontAwesomeIcons
-                                                            .screwdriver,
+                                                            .screwdriver.data,
                                                         onPressed: () {
                                                           Tools.selectedDemande =
                                                               demande;
@@ -971,7 +971,12 @@ class _AdminUserAffectationState extends State<AdminUserAffectation> {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
-            value: _selectedUser,
+            // The value must be one of the items, otherwise Flutter asserts
+            // (unassigned demande, or user list not loaded).
+            value: widget.userList.any((u) => u.id == _selectedUser)
+                ? _selectedUser
+                : null,
+            hint: const Text("Non affectée"),
             decoration: InputDecoration(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -979,21 +984,32 @@ class _AdminUserAffectationState extends State<AdminUserAffectation> {
                   OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onChanged: (String? newValue) async {
+              if (newValue == null) return;
+              final previousUser = _selectedUser;
+              final previousDemandeUser = widget.demande.userId;
               setState(() {
                 _selectedUser = newValue;
-                widget.demande.userId = newValue!;
+                widget.demande.userId = newValue;
               });
 
               // Call the API when the user is changed
               bool isSuccess =
-                  await Tools.callAffectUserAPI(newValue!, widget.demande.id);
+                  await Tools.callAffectUserAPI(newValue, widget.demande.id);
+              if (!mounted) return;
+              if (!isSuccess) {
+                // Roll back the optimistic update.
+                setState(() {
+                  _selectedUser = previousUser;
+                  widget.demande.userId = previousDemandeUser;
+                });
+              }
 
               // Display a snackbar based on the result
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(isSuccess
-                      ? "User affected successfully!"
-                      : "Failed to affect user."),
+                      ? "Demande affectée avec succès"
+                      : "Échec de l'affectation"),
                   backgroundColor: isSuccess ? Colors.green : Colors.red,
                 ),
               );
@@ -1159,7 +1175,7 @@ class SearchFieldFormWidget extends StatelessWidget {
 
                 LoadingDialog.hide(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(state.failureResponse!)));
+                    SnackBar(content: Text(state.failureResponse ?? "Une erreur est survenue")));
               },
               onSubmissionFailed: (context, state) {
                 print(" SearchFieldFormWidget onSubmissionFailed " +

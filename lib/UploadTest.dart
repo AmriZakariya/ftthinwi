@@ -90,7 +90,7 @@ class UploadTest extends StatelessWidget {
         });
 
 
-    Dio dio = Dio();
+    Dio dio = Tools.createDio();
     dio
       ..interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
         // Do something before request is sent

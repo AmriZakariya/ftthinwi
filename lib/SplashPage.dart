@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:telcabo/custome/response_get_list_users.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -207,6 +209,15 @@ class HomePage extends StatelessWidget {
     Tools.userName = prefs.getString('userName') ?? "";
     Tools.userEmail = prefs.getString('userEmail') ?? "";
     Tools.roleId = prefs.getString('role_id') ?? "";
+    // Restore the admin affectation list (previously only filled at login).
+    final savedUsers = prefs.getString('userList');
+    if (savedUsers != null && savedUsers.isNotEmpty) {
+      try {
+        Tools.userList = (jsonDecode(savedUsers) as List)
+            .map((u) => User.fromJson(u))
+            .toList();
+      } catch (_) {}
+    }
 
     return prefs.getBool('isOnline') ?? false;
   }

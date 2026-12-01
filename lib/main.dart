@@ -12,6 +12,8 @@ import 'package:overlay_support/overlay_support.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:telcabo/SplashPage.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/demo/demo_mode.dart';
+import 'package:flutter/foundation.dart';
 
 import 'firebase_options.dart';
 
@@ -63,7 +65,8 @@ void main() async {
   }
 
 
-  HttpOverrides.global = MyHttpOverrides();
+  // Accepting any TLS certificate is only tolerated in debug builds.
+  if (kDebugMode) HttpOverrides.global = MyHttpOverrides();
 
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -103,9 +106,6 @@ class _MyAppState extends State<MyApp> {
       deviceToken = value ?? "" ;
     });
 
-    // Get the token
-    String? fcmTOken = await Tools.getAccessTokenFromServiceAccount();
-    print("FCM Token: $fcmTOken");
     Tools.fcmToken = deviceToken;
 
     Tools.deviceToken = deviceToken;
@@ -148,6 +148,14 @@ class _MyAppState extends State<MyApp> {
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           debugShowCheckedModeBanner: false,
+          builder: (context, child) => DemoMode.enabled
+              ? Banner(
+                  message: "DÉMO",
+                  location: BannerLocation.topEnd,
+                  color: Colors.orange.shade800,
+                  child: child ?? const SizedBox.shrink(),
+                )
+              : child ?? const SizedBox.shrink(),
           // theme: ThemeData.dark().copyWith(
             // appBarTheme:AppBarTheme(
             //   backgroundColor: Color(0xff0a0e21),

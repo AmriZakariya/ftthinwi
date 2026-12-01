@@ -120,7 +120,7 @@ class _SignatureFieldBlocBuilderState extends State<SignatureFieldBlocBuilder> {
               Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
-                  fieldBlocState.error?.toString() ?? "Error occurred",
+                  "Ce champ est obligatoire",
                   style: const TextStyle(color: Colors.red),
                 ),
               ),

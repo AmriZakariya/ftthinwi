@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
-import 'package:googleapis_auth/auth_io.dart' as auth;
 import 'package:http/http.dart' as http;
 import 'dart:developer' as developer;
 
@@ -23,6 +21,9 @@ import 'package:telcabo/custome/connectivity_check.dart';
 import 'package:telcabo/models/response_get_demandes.dart';
 import 'package:telcabo/models/response_get_list_field_options.dart';
 import 'package:telcabo/models/response_get_liste_etats.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:telcabo/demo/demo_backend.dart';
+import 'package:telcabo/demo/demo_mode.dart';
 import 'custome/response_get_list_users.dart';
 
 /// Utility class for network calls, file handling, and data caching.
@@ -105,6 +106,32 @@ class Tools {
     if (stackTrace != null) print("[Tools:ERROR] StackTrace: $stackTrace");
   }
 
+  /// Single factory for every HTTP client in the app.
+  /// Adds timeouts (the app used to hang forever on a dead backend) and,
+  /// in demo mode, the [DemoInterceptor] that serves fake data.
+  static Dio createDio() {
+    final dio = Dio(BaseOptions(
+      connectTimeout: 15000,
+      receiveTimeout: 60000,
+      sendTimeout: 120000,
+    ));
+    if (DemoMode.enabled) dio.interceptors.add(DemoInterceptor());
+    return dio;
+  }
+
+  /// URL of a demande photo stored on the backend.
+  static String demandeImageUrl(String fileName) =>
+      "$baseUrl/img/demandes/$fileName";
+
+  /// Image provider for a backend photo URL. In demo mode the bundled
+  /// placeholder from assets/demo/photos/ is used instead.
+  static ImageProvider demandeImageProvider(String url) {
+    if (DemoMode.enabled) {
+      return AssetImage("assets/demo/photos/${url.split('/').last}");
+    }
+    return CachedNetworkImageProvider(url);
+  }
+
   /// Gets a human-readable language name.
   static String getLanguageName() {
     switch (languageCode) {
@@ -181,7 +208,7 @@ class Tools {
   }
 
   static Future<ResponseGetListEtats> callWSGetEtats() async {
-    Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+    Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
     return _callApiWithFallback<ResponseGetListEtats>(
       apiCall: () async {
         _log("callWSGetEtats: calling API");
@@ -199,7 +226,7 @@ class Tools {
   }
 
   static Future<ResponseGetFieldOptions> callWSGetFieldOptions() async {
-    Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+    Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
     return _callApiWithFallback<ResponseGetFieldOptions>(
       apiCall: () async {
         _log("callWSGetFieldOptions: calling API");
@@ -218,7 +245,7 @@ class Tools {
 
   /// Fetches the demandes list from API or returns empty on failure.
   static Future<ResponseGetDemandesList> getDemandes() async {
-    Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+    Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
     FormData formData = FormData.fromMap({"user_id": userId});
     return _callApiWithFallback<ResponseGetDemandesList>(
       apiCall: () async {
@@ -245,7 +272,7 @@ class Tools {
 
   /// Sends an email for the selected demande.
   static Future<bool> callWSSendMail() async {
-    Dio dio = Dio();
+    Dio dio = createDio();
     FormData formData = FormData.fromMap({"demande_id": selectedDemande?.id});
     try {
       _log("callWSSendMail: calling API");
@@ -309,7 +336,16 @@ class Tools {
   }
 
   /// Reads the traitement list from local file and tries to sync it with API.
+  static bool _syncInProgress = false;
+
   static Future<void> readFileTraitementList() async {
+    // Several screens listen to connectivity and call this at the same time;
+    // without this guard the queue was sent twice or overwritten.
+    if (_syncInProgress) {
+      _log("readFileTraitementList: sync already running, skipped");
+      return;
+    }
+    _syncInProgress = true;
     _log("readFileTraitementList started");
     try {
       String fileContent = fileTraitementList.readAsStringSync();
@@ -343,6 +379,8 @@ class Tools {
       }
     } catch (e, st) {
       _logError("readFileTraitementList exception", e, st);
+    } finally {
+      _syncInProgress = false;
     }
   }
 
@@ -412,7 +450,7 @@ class Tools {
 
     logFormData(formData);
     try {
-      Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
       _log("callAffectUserAPI: calling API");
 
       // Call the API
@@ -480,7 +518,7 @@ class Tools {
     FormData formData = FormData.fromMap(jsonMapContent);
 
     try {
-      Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
       _log("callWsAddMobileFromLocale: calling API");
       Response apiRespon = await dio.post(
         "$baseUrl/traitements/add_mobile",
@@ -539,7 +577,7 @@ class Tools {
     FormData formData = FormData.fromMap(jsonMapContent);
 
     try {
-      Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
       _log("blockage_mobile callWsAddMobileFromLocale: calling API");
       Response apiRespon = await dio.post(
         "$baseUrl/traitements/blockage_mobile",
@@ -577,7 +615,7 @@ class Tools {
     FormData formData = FormData.fromMap(jsonMapContent);
 
     try {
-      Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
       _log("blockage_mobile callWsAddMobileFromLocale: calling API");
       Response apiRespon = await dio.post(
         "$baseUrl/demandes/planifier_mobile",
@@ -615,7 +653,7 @@ class Tools {
     FormData formData = FormData.fromMap(jsonMapContent);
 
     try {
-      Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
       _log("blockage_mobile callWsAddMobileFromLocale: calling API");
       Response apiRespon = await dio.post(
         "$baseUrl/demandes/annuler_mobile",
@@ -707,6 +745,7 @@ class Tools {
 
   static  Future<bool> tryConnection() async {
     developer.log('tryConnection called ', name: 'Tools');
+    if (DemoMode.enabled) return true;
     try {
       // Make a request to a reliable server (e.g., Google) with a timeout of 5 seconds
       final response = await http
@@ -738,11 +777,14 @@ class Tools {
     _log("callWsLogin started");
 
     formDateValues["registration_id"] = deviceToken;
-    formDateValues["fcm_token"] = await getAccessTokenFromServiceAccount();
+    // The FCM OAuth token used to be minted on the device from a bundled
+    // service-account key (security issue). The backend must generate it
+    // server-side; the app only sends its FCM registration token.
+    formDateValues["fcm_token"] = deviceToken;
     _log("Request Data: ${formDateValues.toString()}");
 
     final formData = FormData.fromMap(formDateValues);
-    final dio = Dio();
+    final dio = createDio();
 
     try {
       _log("callWsLogin: calling API");
@@ -768,7 +810,7 @@ class Tools {
           await prefs.setBool('isOnline', true);
           await prefs.setString('userId', uid);
           await prefs.setString('userName', uname);
-          await prefs.setString('role_id', uname);
+          await prefs.setString('role_id', result["role_id"]?.toString() ?? "");
           await prefs.setString('userEmail', formDateValues["username"] ?? "");
           userId = uid;
           userName = uname;
@@ -780,6 +822,9 @@ class Tools {
             userList = (result["user_list"] as List)
                 .map((userJson) => User.fromJson(userJson))
                 .toList();
+            // Persisted so the admin affectation list survives a restart.
+            await prefs.setString('userList',
+                jsonEncode(userList.map((u) => u.toJson()).toList()));
           }
           return true;
         }
@@ -794,6 +839,20 @@ class Tools {
   /// Determines the device's current position.
   static Future<Position> determinePosition() async {
     _log("determinePosition started");
+    if (DemoMode.enabled) {
+      return Position(
+        latitude: DemoMode.latitude,
+        longitude: DemoMode.longitude,
+        timestamp: DateTime.now(),
+        accuracy: 5,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0,
+      );
+    }
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       return Future.error('Les services de localisation sont désactivés.');
@@ -821,7 +880,7 @@ class Tools {
     FormData formData =
         FormData.fromMap({"demande_id": selectedDemande?.id ?? ""});
     try {
-      Dio dio = Dio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
       Response apiRespon = await dio.post(
         "$baseUrl/demandes/get_demandes_byid",
         data: formData,
@@ -867,12 +926,22 @@ class Tools {
     Position position = await determinePosition();
     String coordinateString =
         "( latitude = ${position.latitude} longitude = ${position.longitude} )";
-    List<Placemark> placemarks =
-        await placemarkFromCoordinates(position.latitude, position.longitude);
-    Placemark place = placemarks[0];
-    String fullAddress =
-        " ${place.locality}, ${place.postalCode}, ${place.country}";
-    return "$coordinateString $fullAddress";
+    if (DemoMode.enabled) return "$coordinateString ${DemoMode.address}";
+    // Reverse geocoding needs network. Offline it used to throw and block the
+    // whole submit (offline queue never reached); fall back to coordinates.
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(
+              position.latitude, position.longitude)
+          .timeout(const Duration(seconds: 5));
+      if (placemarks.isEmpty) return coordinateString;
+      Placemark place = placemarks[0];
+      String fullAddress =
+          " ${place.locality}, ${place.postalCode}, ${place.country}";
+      return "$coordinateString $fullAddress";
+    } catch (e) {
+      _logError("getAddressFromLatLng: geocoding failed, using coordinates", e);
+      return coordinateString;
+    }
   }
 
   /// Returns a color corresponding to the demande state.
@@ -913,7 +982,7 @@ class Tools {
     if (timeOfDay == null) return null;
     final now = DateTime.now();
     final dateTime = DateTime(now.year, now.month, now.day, timeOfDay.hour, timeOfDay.minute);
-    return DateFormat('yyyy-MM-dd HH:mm:s').format(dateTime);
+    return DateFormat('yyyy-MM-dd HH:mm:ss').format(dateTime);
   }
 
 
@@ -941,27 +1010,6 @@ class Tools {
     } catch (error) {
       print("Google sign-in failed: $error");
     }
-  }
-
-  static Future<String?> getAccessTokenFromServiceAccount() async {
-    final jsonStr = await rootBundle.loadString('assets/service-account.json');
-    final credentials = jsonDecode(jsonStr);
-
-    final serviceAccountCredentials = auth.ServiceAccountCredentials(
-      credentials['client_email'],
-      auth.ClientId(credentials['client_id'], null),
-      credentials['private_key'],
-    );
-
-    final scopes = ['https://www.googleapis.com/auth/cloud-platform'];
-    final client =
-        await auth.clientViaServiceAccount(serviceAccountCredentials, scopes);
-    final token = client.credentials.accessToken.data;
-    client.close();
-
-    // log(token);
-    print("getAccessTokenFromServiceAccount => Token: $token");
-    return token;
   }
 
   static String getMsgShare(int currentStepNotifier) {

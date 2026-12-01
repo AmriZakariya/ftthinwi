@@ -167,9 +167,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -181,9 +181,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -195,9 +195,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -209,9 +209,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -223,9 +223,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -237,9 +237,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -251,9 +251,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -265,9 +265,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -278,9 +278,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -292,9 +292,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -306,9 +306,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -320,9 +320,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -334,9 +334,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -348,9 +348,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -361,9 +361,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      MultipartFile file = MultipartFile.fromFileSync(value?.path ?? "",
-          filename: value?.name ?? "");
-      return file;
+      // Photo already on the server (validator removed): send nothing.
+      if (value == null) return null;
+      return MultipartFile.fromFileSync(value.path, filename: value.name);
     },
   );
 
@@ -408,7 +408,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       FieldBlocValidators.required,
     ],
     toJson: (value) {
-      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:s');
+      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       final String formatted = formatter.format(value ?? DateTime.now());
       return formatted;
     },
@@ -554,7 +554,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
         final fieldBloc = fieldBlocMapping[mapKey];
         if (fieldBloc != null) {
           jsonMapContent[mapKey] =
-              "${fieldBloc.value?.path};;${fieldBloc.value?.name}";
+              fieldBloc.value == null
+              ? null
+              : "${fieldBloc.value?.path};;${fieldBloc.value?.name}";
         }
       }
 
@@ -689,7 +691,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
 
     try {
       print("[INFO] Sending POST request to /traitements/add_mobile");
-      Dio dio = Dio()
+      Dio dio = Tools.createDio()
         ..interceptors.add(CustomInterceptor())
         ..interceptors.add(dioLoggerInterceptor);
 
@@ -796,7 +798,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
     print('onSubmittinga ${state.toJson()}');
 
     try {
-      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:s');
+      final DateFormat formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       final String dateNowFormatted = formatter.format(DateTime.now());
       String currentAddress = "";
 
@@ -858,14 +860,17 @@ class InterventionFormBLoc extends FormBloc<String, String> {
         }
       } else {
         print('No internet :( Reason:');
-        writeToFileTraitementList(formDateValues);
-        emitFailure(failureResponse: "sameStep");
+        final bool savedOffline = await writeToFileTraitementList(formDateValues);
+        emitFailure(
+            failureResponse: savedOffline
+                ? "sameStep"
+                : "Échec de l'enregistrement hors ligne");
         // emitSuccess();
       }
 
       // readJson();
     } catch (e) {
-      emitFailure();
+      emitFailure(failureResponse: "Une erreur est survenue : $e");
     }
   }
 
@@ -946,8 +951,8 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       String? selectedRdvDate = Tools.selectedDemande?.dateRdv;
       if (selectedRdvDate?.isNotEmpty == true) {
         print("selected rdvDate ==> ${selectedRdvDate}");
-        var parsedDate = DateTime.parse(selectedRdvDate!);
-        dateRdvInputFieldBLoc.updateValue(parsedDate);
+        final parsedDate = DateTime.tryParse(selectedRdvDate!);
+        if (parsedDate != null) dateRdvInputFieldBLoc.updateValue(parsedDate);
       }
     } catch (e) {
       print("Error while updating inputs from demande: ${e.toString()}");
@@ -971,11 +976,11 @@ class InterventionFormBLoc extends FormBloc<String, String> {
     dropdown.updateItems(fieldOptionGroup.options);
 
     // Update the selected value if a matching ID exists
-    if (selectedId != null) {
-      var selectedOption = fieldOptionGroup.options.firstWhere(
-        (option) => option.id == selectedId,
-      );
-      dropdown.updateValue(selectedOption);
+    if (selectedId != null && selectedId.isNotEmpty) {
+      // Unknown/empty ids used to throw and abort the whole prefill.
+      final matches =
+          fieldOptionGroup.options.where((option) => option.id == selectedId);
+      if (matches.isNotEmpty) dropdown.updateValue(matches.first);
     }
   }
 
@@ -997,6 +1002,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       napFatBbFermeInputFieldBloc: Tools.selectedDemande?.pNapFatBbFerme,
       slimboxOuvertInputFieldBloc: Tools.selectedDemande?.pSlimboxOuvert,
       slimboxFermeInputFieldBloc: Tools.selectedDemande?.pSlimboxFerme,
+      signatureInputFieldBloc: Tools.selectedDemande?.signature,
       cableFibreTextField: Tools.selectedDemande?.cableFibre,
       numFatTextField: Tools.selectedDemande?.numFat,
       numSplitterTextField: Tools.selectedDemande?.numSplitter,
@@ -1037,7 +1043,8 @@ class InterventionFormBLoc extends FormBloc<String, String> {
     };
 
     dropdownMappings.forEach((dropdownBloc, selectedId) {
-      if (selectedId != null) {
+      // Model fields default to "", so only a real value makes it optional.
+      if (selectedId != null && selectedId.isNotEmpty) {
         print("Removing validators for dropdown: ${dropdownBloc.name}");
         dropdownBloc.removeValidators([FieldBlocValidators.required]);
       }
@@ -1059,7 +1066,7 @@ class CustomInterceptor extends Interceptor {
       String? redirectUrl = response.headers.value('location');
       if (redirectUrl != null) {
         // Make a new request to the redirected URL
-        var dio = Dio();
+        var dio = Tools.createDio();
         var newResponse = await dio.post(
           redirectUrl,
           data: response.requestOptions.data,
@@ -1243,7 +1250,7 @@ class _InterventionFormState extends State<InterventionForm>
                                 title: "WhatssApp",
                                 iconColor: Colors.white,
                                 bubbleColor: Colors.blue,
-                                icon: FontAwesomeIcons.whatsapp,
+                                icon: FontAwesomeIcons.whatsapp.data,
                                 titleStyle: TextStyle(
                                     fontSize: 16, color: Colors.white),
                                 onPress: () async {
@@ -1327,7 +1334,7 @@ class _InterventionFormState extends State<InterventionForm>
                             iconColor: Tools.colorSecondary,
 
                             // Flaoting Action button Icon
-                            iconData: FontAwesomeIcons.whatsapp,
+                            iconData: FontAwesomeIcons.whatsapp.data,
                             backGroundColor: Colors.white,
                           ));
                     }),
@@ -1465,7 +1472,7 @@ class _InterventionFormState extends State<InterventionForm>
                         );
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(state.failureResponse!)));
+                            SnackBar(content: Text(state.failureResponse ?? "Une erreur est survenue")));
                       }
                     },
                     onSubmissionFailed: (context, state) {
