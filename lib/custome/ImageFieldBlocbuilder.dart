@@ -140,7 +140,11 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
   Future<XFile?> _pickImage() async {
     XFile? pickedFile = await _picker.pickImage(
       source: imageSrc == "camera" ? ImageSource.camera : ImageSource.gallery,
-      imageQuality: 50, // Adjust as needed
+      // Full camera resolution (several MB per photo, up to 14 per report)
+      // made uploads and offline sync slow. 1600 px is plenty for proof.
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 75,
     );
 
     if (pickedFile == null) return null;
@@ -160,7 +164,9 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
     final compressedFile = await FlutterImageCompress.compressAndGetFile(
       imageFile.absolute.path,
       targetPath,
-      quality: 90, // Adjust quality if needed
+      quality: 80,
+      minWidth: 1600,
+      minHeight: 1600,
       autoCorrectionAngle: true, // Corrects rotation automatically
     ); // Explicitly cast to File?
 
@@ -193,6 +199,7 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
                 child: fieldBlocState.value != null
                     ? Image.file(
                   File(fieldBlocState.value!.path),
+                  cacheWidth: 270,
                   width: 90,
                   height: 90,
                   fit: BoxFit.cover,
@@ -237,7 +244,8 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
     final url = getImagePickerExistImageUrl();
     if (url.endsWith("/")) return _addPhotoTile(); // no photo on server yet
     return Image(
-      image: Tools.demandeImageProvider(getImagePickerExistImageUrl()),
+      image: Tools.demandeImageProvider(getImagePickerExistImageUrl(),
+          decodeWidth: 270), // 90 px slot
       width: 90,
       height: 90,
       fit: BoxFit.cover,

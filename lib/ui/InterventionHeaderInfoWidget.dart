@@ -434,6 +434,7 @@ class InterventionHeaderImagesWidget extends StatelessWidget {
               },
               image: Tools.demandeImageProvider(
                 "${Tools.baseUrl}/img/demandes/$imagePath",
+                decodeWidth: 300, // carousel thumbnail
               ),
             ),
           ))
@@ -542,7 +543,8 @@ class InterventionHeaderImagesWidget extends StatelessWidget {
                                 );
                               },
                               image: Tools.demandeImageProvider(
-                                  imageModelTest.selectedImage ?? ""),
+                                  imageModelTest.selectedImage ?? "",
+                                  decodeWidth: 1080),
                             ),
                           ),
                         ),

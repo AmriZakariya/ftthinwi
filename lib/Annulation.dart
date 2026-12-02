@@ -98,7 +98,6 @@ class AnnulationFormBloc extends FormBloc<String, String> {
       print("**************doPOST***********");
       Dio dio = Tools.createDio();
       dio.interceptors.add(CustomInterceptor());
-      dio.interceptors.add(dioLoggerInterceptor);
 
       apiRespon = await dio.post("${Tools.baseUrl}/demandes/annuler_mobile",
           data: formData,

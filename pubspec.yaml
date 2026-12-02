@@ -101,28 +101,9 @@ flutter_icons:
 flutter:
   uses-material-design: true
 
+  # Only what the app uses (the whole assets/ folder used to be bundled,
+  # including unused backgrounds and a 1.4 MB gif).
   assets:
-    - assets/
+    - assets/bg_home.jpg
     - assets/translations/
     - assets/demo/photos/
-
-  fonts:
-    - family: Buttershine
-      fonts:
-        - asset: fonts/buttershine.ttf
-    - family: Harukaze
-      fonts:
-        - asset: fonts/Harukaze.ttf
-    - family: go3v2
-      fonts:
-        - asset: fonts/go3v2.ttf
-    - family: Kashima
-      fonts:
-        - asset: fonts/Kashima.otf
-    - family: Quicksand
-      fonts:
-        - asset: fonts/Quicksand.otf
-    - family: Roboto
-      fonts:
-        - asset: fonts/Roboto.ttf
-

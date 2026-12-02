@@ -563,6 +563,9 @@ class InterventionFormBLoc extends FormBloc<String, String> {
     emitFailure(failureResponse: "loadingTest");
 
     try {
+      // Reference data is downloaded in the background at start-up; on a
+      // first launch, wait for it here instead of showing empty dropdowns.
+      await Tools.ensureReferenceData();
       responseGetListEtats = await Tools.readfileEtatsList();
       etatsDropDown.updateItems(responseGetListEtats.etats ?? []);
 
@@ -656,7 +659,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
       print("[INFO] Sending POST request to /traitements/add_mobile");
       Dio dio = Tools.createDio()
         ..interceptors.add(CustomInterceptor())
-        ..interceptors.add(dioLoggerInterceptor);
+        ;
 
       // print formData
       Tools.logFormData(formData);

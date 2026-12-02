@@ -22,7 +22,9 @@ class SplashPage extends StatefulWidget {
 class _SplashPageState extends State<SplashPage> {
   String versionNameString = 'V1.0.0';
   // final splashDelay = 3700;
-  final splashDelay = 3500;
+  // Was a fixed 3.5 s; start-up work no longer blocks, a short brand
+  // moment is enough.
+  final splashDelay = 900;
 
   @override
   void initState() {

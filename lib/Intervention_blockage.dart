@@ -328,6 +328,9 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
     emitFailure(failureResponse: "loadingTest");
 
     try {
+      // Reference data is downloaded in the background at start-up; on a
+      // first launch, wait for it here instead of showing empty dropdowns.
+      await Tools.ensureReferenceData();
       responseGetFieldOptions =
           await Tools.readfileFieldOptions();
       // Update dropdowns
@@ -394,7 +397,7 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       print("[INFO] Sending POST request to /traitements/blockage_mobile");
       Dio dio = Tools.createDio()
         ..interceptors.add(CustomInterceptor())
-        ..interceptors.add(dioLoggerInterceptor);
+        ;
 
       final apiResponse = await dio.post(
         "${Tools.baseUrl}/traitements/blockage_mobile",

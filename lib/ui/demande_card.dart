@@ -79,12 +79,19 @@ class _DemandeCardState extends State<DemandeCard> {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(width: 5, color: color),
-            Expanded(
+      // Stack instead of IntrinsicHeight: same look (status stripe on the
+      // left) without a costly second layout pass for every card.
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 5,
+            child: ColoredBox(color: color),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 5),
               child: InkWell(
                 onTap: () => setState(() => _expanded = !_expanded),
                 child: Padding(
@@ -221,7 +228,6 @@ class _DemandeCardState extends State<DemandeCard> {
               ),
             ),
           ],
-        ),
       ),
     );
   }

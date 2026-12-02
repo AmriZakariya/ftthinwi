@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'dart:io';
 
@@ -9,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:overlay_support/overlay_support.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:telcabo/SplashPage.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
@@ -20,59 +20,30 @@ import 'package:flutter/foundation.dart';
 import 'firebase_options.dart';
 
 
-void main() async {
+void main() {
+  // Silence print/debugPrint in release builds: the app logged full API
+  // responses and cached files, which costs time on every request.
+  runZoned(_main,
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, line) {
+          if (kDebugMode) parent.print(zone, line);
+        },
+      ));
+}
+
+Future<void> _main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kDebugMode) debugPrint = (String? message, {int? wrapWidth}) {};
+
+  // Only fast, local work before the first frame. Network calls, Firebase
+  // and permissions used to run here and could block start-up for ~30 s on
+  // a slow network.
   await EasyLocalization.ensureInitialized();
-
-
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-
   await Tools.initFiles();
   await DemoMode.load();
-  await OfflineQueue.init();
-  await Tools.callWSGetEtats();
-  await Tools.callWSGetFieldOptions();
-  // NotificationPermissions.requestNotificationPermissions(
-  //     iosSettings: const NotificationSettingsIos(
-  //         sound: true, badge: true, alert: true))
-  //     .then((_) {
-  //   // when finished, check the permission status
-  //
-  // });
-
-  var cameraPermission = Permission.camera;
-  var storagePermission = Permission.storage;
-  var locationPermission = Permission.location;
-
-  if (await cameraPermission.status.isDenied) {
-    // We didn't ask for permission yet or the permission has been denied before but not permanently.
-    if (await cameraPermission.request().isGranted) {
-      // Either the permission was already granted before or the user just granted it.
-    }
-  }
-
-  if (await storagePermission.status.isDenied) {
-    // We didn't ask for permission yet or the permission has been denied before but not permanently.
-    if (await storagePermission.request().isGranted) {
-      // Either the permission was already granted before or the user just granted it.
-    }
-  }
-
-  if (await locationPermission.status.isDenied) {
-    // We didn't ask for permission yet or the permission has been denied before but not permanently.
-    if (await locationPermission.request().isGranted) {
-      // Either the permission was already granted before or the user just granted it.
-    }
-  }
-
 
   // Accepting any TLS certificate is only tolerated in debug builds.
   if (kDebugMode) HttpOverrides.global = MyHttpOverrides();
-
-  WidgetsFlutterBinding.ensureInitialized();
 
   runApp(
     EasyLocalization(
@@ -87,9 +58,19 @@ void main() async {
 
     ),
   );
+
+  unawaited(_initInBackground());
 }
 
 
+
+/// Start-up work that must not delay the first screen. Camera and location
+/// permissions are now asked when first needed (photo, scan, GPS).
+Future<void> _initInBackground() async {
+  await Tools.ensureFirebase();
+  await OfflineQueue.init();
+  await Tools.refreshReferenceData();
+}
 
 class MyApp extends StatefulWidget {
 
@@ -101,7 +82,7 @@ class _MyAppState extends State<MyApp> {
 
 
   void getDeviceToken() async {
-    await Firebase.initializeApp();
+    await Tools.ensureFirebase();
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     final FirebaseMessaging _messaging = FirebaseMessaging.instance;
     String deviceToken = "" ;
@@ -224,7 +205,10 @@ class MyHttpOverrides extends HttpOverrides{
 
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Ensure Firebase is initialized
-  await Firebase.initializeApp();
+
+  if (Firebase.apps.isEmpty) {
+    await Tools.ensureFirebase();
+  }
 
   // Handle background message here
   print('Handling background message: ${message.messageId}');

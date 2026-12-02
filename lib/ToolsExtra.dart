@@ -1,9 +1,12 @@
+import 'package:telcabo/demo/demo_mode.dart';
 
 import 'package:location/location.dart';
 
 class ToolsExtra {
 
   static Future<bool> checkLocationService() async {
+    // Demo GPS is simulated: no permission prompt during a demo.
+    if (DemoMode.enabled) return true;
     Location location = new Location();
 
     bool _serviceEnabled;

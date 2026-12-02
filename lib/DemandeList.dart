@@ -13,6 +13,7 @@ import 'package:telcabo/DetailIntervention.dart';
 import 'package:telcabo/Intervention.dart';
 import 'package:telcabo/Planification.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/firebase_options.dart';
 import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/demo/demo_mode.dart';
 import 'package:telcabo/ui/demande_card.dart';
@@ -92,12 +93,6 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
       },
       body: MultiBlocProvider(
         providers: [
-          BlocProvider<InterventionFormBLoc>(
-            create: (BuildContext context) => InterventionFormBLoc(),
-          ),
-          BlocProvider<PlanificationFormBloc>(
-            create: (BuildContext context) => PlanificationFormBloc(),
-          ),
           BlocProvider<ConnectivityCubit>.value(
             value: ConnectivityCubit.shared,
           ),
@@ -301,7 +296,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
 
   Future<void> registerNotification() async {
     if (DemoMode.enabled) return;
-    await Firebase.initializeApp();
+    await Tools.ensureFirebase();
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
     final settings = await FirebaseMessaging.instance.requestPermission(
@@ -336,7 +331,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
   /// Opening the app from a notification (terminated or background state).
   Future<void> checkForInitialMessage() async {
     if (DemoMode.enabled) return;
-    await Firebase.initializeApp();
+    await Tools.ensureFirebase();
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) await _reloadFromServer();
 
@@ -355,11 +350,19 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
     Tools.readFileTraitementList();
   }
 
+  /// Shows the cached list immediately, then refreshes it from the server
+  /// in the background (it used to wait for a connectivity check and the
+  /// download before showing anything).
   Future<void> _initList() async {
-    final items = await Tools.getListDemandeFromLocalAndINternet();
+    final cached = await Tools.readDemandesCacheAsync();
     if (!mounted) return;
-    Tools.demandesListSaved = items;
-    filterListByMap();
+    if (cached.demandes?.isNotEmpty == true) {
+      Tools.demandesListSaved = cached;
+      filterListByMap();
+      unawaited(_reloadFromServer());
+      return;
+    }
+    await _reloadFromServer();
   }
 
   Future<void> _refreshList() async {
@@ -381,7 +384,6 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
 
     final items = ResponseGetDemandesList(
         demandes: Tools.demandesListSaved?.demandes?.where((element) {
-      print("check ${element.consommateur}");
 
       bool shouldAdd = true;
 
@@ -1033,7 +1035,10 @@ class SearchFieldFormWidget extends StatelessWidget {
 
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Ensure Firebase is initialized
-  await Firebase.initializeApp();
+
+  if (Firebase.apps.isEmpty) {
+    await Tools.ensureFirebase();
+  }
 
   // Handle background message here
   print('Handling background message: ${message.messageId}');

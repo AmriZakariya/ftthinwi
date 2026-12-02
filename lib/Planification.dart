@@ -112,7 +112,6 @@ class PlanificationFormBloc extends FormBloc<String, String> {
       print("**************doPOST***********");
       Dio dio = Tools.createDio();
       dio.interceptors.add(CustomInterceptor());
-      dio.interceptors.add(dioLoggerInterceptor);
 
       apiRespon = await dio.post("${Tools.baseUrl}/demandes/planifier_mobile",
           data: formData,

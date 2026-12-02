@@ -241,6 +241,38 @@ Base URL: `Tools.baseUrl`. All POST bodies are `multipart/form-data`.
 
 ---
 
+## Performance (2026-12)
+
+Measured on the Android emulator, demo APK, cold start:
+
+| | Before | After |
+|---|---|---|
+| Tap icon → login screen usable | 8.4 s | ~4.0 s |
+| Tap icon → job list (logged in) | ~9.5 s | ~3.9 s |
+| APK size (modern phones, arm64) | 82 MB | 29.5 MB |
+
+These times include ~1 s of measuring overhead.
+
+- **Start-up:**
+  - Nothing slow runs before the first frame. Firebase, the reference-data download and the offline-queue counters run in the background.
+  - Forms wait for reference data only if it isn't cached yet (`Tools.ensureReferenceData`).
+  - Camera and location permissions are requested when first needed. In demo mode there is no location prompt.
+  - The splash screen is 0.9 s, down from a fixed 3.5 s.
+- **Job list:** the cached list appears instantly and is refreshed in the background. A refresh is one round trip (no separate connectivity check). JSON is decoded in a background isolate, and the raw response is cached without re-encoding.
+- **Network:**
+  - One shared connection pool (keep-alive) for every request.
+  - Timeouts: connect 8 s, read 30 s, upload 120 s.
+  - Request logging only in debug builds. `print`/`debugPrint` are silenced in release builds.
+- **Submit:** a GPS fix less than 2 minutes old is reused. Otherwise a fresh fix is capped at 8 s, with a medium-accuracy fallback. Photos are resized to 1600 px when taken (≈300 KB instead of several MB).
+- **Smoothness:**
+  - Job cards no longer use `IntrinsicHeight`.
+  - Thumbnails and the photo preview are decoded at display size.
+  - Unused form controllers were removed from the list screen.
+- **Size:**
+  - Only the assets actually used are bundled; unused fonts and backgrounds are gone.
+  - Build one APK per CPU type with `flutter build apk --release --split-per-abi`. Use `app-arm64-v8a-release.apk` for current phones and `armeabi-v7a` for old 32-bit ones.
+- Firebase is initialised once, shared by every caller (`Tools.ensureFirebase`).
+
 ## Offline mode
 
 All offline submissions go through one queue: `lib/offline/offline_queue.dart`, covered by `test/offline_queue_test.dart`.

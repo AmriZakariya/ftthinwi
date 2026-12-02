@@ -39,7 +39,6 @@ class DemoMode {
     await prefs.setBool(_prefKey, value);
     enabled = value;
     await Tools.resetCachedData();
-    await Tools.callWSGetEtats();
-    await Tools.callWSGetFieldOptions();
+    await Tools.refreshReferenceData();
   }
 }

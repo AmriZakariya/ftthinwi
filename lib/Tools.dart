@@ -1,3 +1,6 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:telcabo/firebase_options.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -7,6 +10,7 @@ import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:dio/adapter.dart';
 import 'package:dio_logger/dio_logger.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
@@ -111,15 +115,23 @@ class Tools {
   /// Single factory for every HTTP client in the app.
   /// Adds timeouts (the app used to hang forever on a dead backend) and,
   /// in demo mode, the [DemoInterceptor] that serves fake data.
+  ///
+  /// All clients share one connection pool (keep-alive): a new client per
+  /// request meant a new TCP + TLS handshake every time. Request/response
+  /// logging is debug-only.
   static Dio createDio() {
     final dio = Dio(BaseOptions(
-      connectTimeout: 15000,
-      receiveTimeout: 60000,
-      sendTimeout: 120000,
+      connectTimeout: 8000,
+      receiveTimeout: 30000,
+      sendTimeout: 120000, // photo uploads on slow networks
     ));
+    dio.httpClientAdapter = _sharedAdapter;
     if (DemoMode.enabled) dio.interceptors.add(DemoInterceptor());
+    if (kDebugMode) dio.interceptors.add(dioLoggerInterceptor);
     return dio;
   }
+
+  static final HttpClientAdapter _sharedAdapter = DefaultHttpClientAdapter();
 
   /// URL of a demande photo stored on the backend.
   static String demandeImageUrl(String fileName) =>
@@ -127,11 +139,19 @@ class Tools {
 
   /// Image provider for a backend photo URL. In demo mode the bundled
   /// placeholder from assets/demo/photos/ is used instead.
-  static ImageProvider demandeImageProvider(String url) {
+  ///
+  /// [decodeWidth] decodes the image at display size (thumbnails used to
+  /// decode full-resolution photos, costing memory and frames).
+  static ImageProvider demandeImageProvider(String url, {int? decodeWidth}) {
+    final ImageProvider provider;
     if (DemoMode.enabled) {
-      return AssetImage("assets/demo/photos/${url.split('/').last}");
+      provider = AssetImage("assets/demo/photos/${url.split('/').last}");
+    } else {
+      provider = CachedNetworkImageProvider(url);
     }
-    return CachedNetworkImageProvider(url);
+    return decodeWidth == null
+        ? provider
+        : ResizeImage(provider, width: decodeWidth, allowUpscaling: false);
   }
 
   /// Gets a human-readable language name.
@@ -212,7 +232,7 @@ class Tools {
   }
 
   static Future<ResponseGetListEtats> callWSGetEtats() async {
-    Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
+    Dio dio = createDio();
     return _callApiWithFallback<ResponseGetListEtats>(
       apiCall: () async {
         _log("callWSGetEtats: calling API");
@@ -230,7 +250,7 @@ class Tools {
   }
 
   static Future<ResponseGetFieldOptions> callWSGetFieldOptions() async {
-    Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
+    Dio dio = createDio();
     return _callApiWithFallback<ResponseGetFieldOptions>(
       apiCall: () async {
         _log("callWSGetFieldOptions: calling API");
@@ -247,31 +267,50 @@ class Tools {
     );
   }
 
-  /// Fetches the demandes list from API or returns empty on failure.
+  /// Fetches the demandes list; falls back to the local cache on failure.
+  /// JSON is decoded on a background isolate and the raw response is cached
+  /// as-is (it used to be decoded, re-encoded and written on the UI thread).
   static Future<ResponseGetDemandesList> getDemandes() async {
-    Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
-    FormData formData = FormData.fromMap({"user_id": userId});
-    return _callApiWithFallback<ResponseGetDemandesList>(
-      apiCall: () async {
-        _log("getDemandes: calling API with formData: ${formData.fields}");
-        final response = await dio.post(
-          "$baseUrl/demandes/get_demandes",
-          data: formData,
-          options: Options(method: "POST", headers: {
-            'Content-Type': 'multipart/form-data;charset=UTF-8',
-            'Accept': 'application/json',
-          }),
-        );
-        final decoded = _decodeResponseData(response, "getDemandes");
-        if (decoded != null) {
-          writeToFileDemandeList(decoded);
-          return ResponseGetDemandesList.fromJson(decoded);
-        }
+    try {
+      final response = await createDio().post(
+        "$baseUrl/demandes/get_demandes",
+        data: FormData.fromMap({"user_id": userId}),
+        options: Options(headers: {
+          'Content-Type': 'multipart/form-data;charset=UTF-8',
+          'Accept': 'application/json',
+        }),
+      );
+      final raw = response.data?.toString() ?? "";
+      if (response.statusCode != 200 || raw.isEmpty) {
+        return await readDemandesCacheAsync();
+      }
+      final list = await compute(_parseDemandes, raw);
+      if (fileDemandesList.path.isNotEmpty) {
+        unawaited(fileDemandesList.writeAsString(raw).catchError((e) {
+          _logError("getDemandes: cache write failed", e);
+          return fileDemandesList;
+        }));
+      }
+      return list;
+    } catch (e) {
+      _logError("getDemandes failed, using cache", e);
+      return await readDemandesCacheAsync();
+    }
+  }
+
+  /// Reads the cached demandes without blocking the UI thread.
+  static Future<ResponseGetDemandesList> readDemandesCacheAsync() async {
+    try {
+      if (fileDemandesList.path.isEmpty || !fileDemandesList.existsSync()) {
         return ResponseGetDemandesList(demandes: []);
-      },
-      fallback: () => readfileDemandesList(),
-      apiName: "getDemandes",
-    );
+      }
+      final raw = await fileDemandesList.readAsString();
+      if (raw.trim().isEmpty) return ResponseGetDemandesList(demandes: []);
+      return await compute(_parseDemandes, raw);
+    } catch (e) {
+      _logError("readDemandesCacheAsync failed", e);
+      return ResponseGetDemandesList(demandes: []);
+    }
   }
 
   /// Sends an email for the selected demande.
@@ -407,7 +446,7 @@ class Tools {
 
     logFormData(formData);
     try {
-      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio();
       _log("callAffectUserAPI: calling API");
 
       // Call the API
@@ -441,7 +480,6 @@ class Tools {
     _log("Reading file: ${file.path}");
     try {
       String fileContent = file.readAsStringSync();
-      _log("File content: $fileContent");
       if (fileContent.isNotEmpty) {
         dynamic data = json.decode(fileContent);
         return fromJson(data); // Allow `fromJson` to handle both Map and List
@@ -519,15 +557,9 @@ class Tools {
   }
 
   /// Gets demandes list from either API or local cache.
-  static Future<ResponseGetDemandesList>
-      getListDemandeFromLocalAndINternet() async {
-    _log("getListDemandeFromLocalAndINternet started");
-    if (await tryConnection()) {
-      return getDemandes();
-    } else {
-      return readfileDemandesList();
-    }
-  }
+  /// One round trip: getDemandes already falls back to the cache.
+  static Future<ResponseGetDemandesList> getListDemandeFromLocalAndINternet() =>
+      getDemandes();
 
   static Future<bool> callWsLogin(Map<String, dynamic> formDateValues) async {
     _log("callWsLogin started");
@@ -650,7 +682,29 @@ class Tools {
           'Les autorisations de localisation sont définitivement refusées.');
     }
 
-    return await Geolocator.getCurrentPosition();
+    // A recent fix is good enough and instant; a fresh one is capped so a
+    // submit never waits 10-30 s for GPS indoors.
+    final last = await Geolocator.getLastKnownPosition();
+    if (last != null &&
+        DateTime.now().difference(last.timestamp) < const Duration(minutes: 2)) {
+      return last;
+    }
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+    } on TimeoutException {
+      if (last != null) return last;
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+    }
   }
 
   /// Refreshes the selected demande from API and updates the local cache.
@@ -659,7 +713,7 @@ class Tools {
     FormData formData =
         FormData.fromMap({"demande_id": selectedDemande?.id ?? ""});
     try {
-      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
+      Dio dio = createDio();
       Response apiRespon = await dio.post(
         "$baseUrl/demandes/get_demandes_byid",
         data: formData,
@@ -756,6 +810,47 @@ class Tools {
   }
 
   /// Offer label for an offre_id, from the cached field options.
+  static Future<void>? _firebaseInit;
+
+  /// Single Firebase initialisation shared by every caller (several screens
+  /// initialised it concurrently: "FirebaseApp [DEFAULT] already exists").
+  static Future<void> ensureFirebase() {
+    return _firebaseInit ??= () async {
+      try {
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp(
+              options: DefaultFirebaseOptions.currentPlatform);
+        }
+      } catch (e) {
+        _firebaseInit = null; // allow a retry later
+        _logError("Firebase init failed", e);
+      }
+    }();
+  }
+
+  static Future<void>? _referenceRefresh;
+
+  /// Downloads states and field options (cached to files). Concurrent calls
+  /// share the same request.
+  static Future<void> refreshReferenceData() {
+    return _referenceRefresh ??= Future.wait([
+      callWSGetEtats(),
+      callWSGetFieldOptions(),
+    ]).then((_) {}).whenComplete(() => _referenceRefresh = null);
+  }
+
+  /// Makes sure reference data is available before a form uses it.
+  static Future<void> ensureReferenceData() async {
+    if (_referenceRefresh != null) {
+      await _referenceRefresh;
+      return;
+    }
+    if ((readfileEtatsList().etats ?? []).isEmpty ||
+        readfileFieldOptions().fieldOptions.isEmpty) {
+      await refreshReferenceData();
+    }
+  }
+
   /// Clears cached reference data and demandes (used when switching between
   /// demo and real data). The offline queue is kept.
   static Future<void> resetCachedData() async {
@@ -894,3 +989,7 @@ Widget buildConnectivityStatus(ConnectivityStatus state, BuildContext context) {
     );
   }
 }
+
+/// Top-level so it can run in a background isolate (compute).
+ResponseGetDemandesList _parseDemandes(String raw) =>
+    ResponseGetDemandesList.fromJson(jsonDecode(raw) as Map<String, dynamic>);
