@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:cool_alert/cool_alert.dart';
 
 // import 'package:dartx/dartx.dart';
@@ -18,7 +16,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as imagePLugin;
 import 'package:image_picker/image_picker.dart';
-import 'package:overlay_support/overlay_support.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
@@ -134,11 +131,10 @@ class InterventionFormBLoc extends FormBloc<String, String> {
     items: ["1", "2", "3", "4", "5"],
   );
 
+  // Optional: only relevant when the box type is a slimbox. It was shown
+  // but never registered, so the value was never sent.
   final numSlimboxTextField = TextFieldBloc(
     name: 'Traitement[num_slimbox]',
-    validators: [
-      FieldBlocValidators.required,
-    ],
   );
 
   final speedUploadTextField = TextFieldBloc(
@@ -452,6 +448,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
         cableFibreTextField,
         numFatTextField,
         numSplitterTextField,
+        numSlimboxTextField,
         speedUploadTextField,
         speedDownloadTextField,
         longintudeTextField,
@@ -637,7 +634,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
         key: 'plaque',
       );
 
-      updateInputsFromDemande();
+      await updateInputsFromDemande();
       updateValidatorFromDemande();
 
       emitLoaded();
@@ -875,7 +872,7 @@ class InterventionFormBLoc extends FormBloc<String, String> {
     }
   }
 
-  void updateInputsFromDemande() async {
+  Future<void> updateInputsFromDemande() async {
     try {
       // Update text fields
       cableFibreTextField.updateValue(Tools.selectedDemande?.cableFibre ?? "");
@@ -946,6 +943,12 @@ class InterventionFormBLoc extends FormBloc<String, String> {
         dropdown: etatProvisioningDropDown,
         key: 'etat_provisioning',
         selectedId: Tools.selectedDemande?.etatProvisioningId,
+      );
+      updateDropdownItemsData(
+        fieldOptionGroups: responseGetFieldOptions.fieldOptions,
+        dropdown: plaqueDropDown,
+        key: 'plaque',
+        selectedId: Tools.selectedDemande?.plaqueId,
       );
 
       // Update date field
@@ -1100,34 +1103,10 @@ class _InterventionFormState extends State<InterventionForm>
   var _type = StepperType.horizontal;
   late NavigatorState navigator;
 
-  Timer? _timer;
-  int _elapsedTime = 0; // Tracks elapsed time in seconds
-  bool _isRunning = false; // Tracks whether the timer is running
-
   @override
   void dispose() {
-    _timer?.cancel();
+    _animationController.dispose();
     super.dispose();
-  }
-
-  void _startTimer() {
-    _isRunning = true;
-    const oneSec = Duration(seconds: 1);
-    _timer = Timer.periodic(
-      oneSec,
-      (Timer timer) {
-        setState(() {
-          _elapsedTime++; // Increment elapsed time every second
-        });
-      },
-    );
-  }
-
-  void _stopTimer() {
-    setState(() {
-      _isRunning = false;
-      _timer?.cancel(); // Stop the timer
-    });
   }
 
   @override
@@ -1163,11 +1142,9 @@ class _InterventionFormState extends State<InterventionForm>
         CurvedAnimation(curve: Curves.easeInOut, parent: _animationController);
     _animation = Tween<double>(begin: 0, end: 1).animate(curvedAnimation);
 
-    _startTimer();
     super.initState();
   }
 
-  ConnectivityStatus? _previousState; // Track the previous state
 
   @override
   Widget build(BuildContext context) {
@@ -1179,9 +1156,9 @@ class _InterventionFormState extends State<InterventionForm>
         BlocProvider<InterventionBlockageFormBLoc>(
           create: (BuildContext context) => InterventionBlockageFormBLoc(),
         ),
-        BlocProvider<ConnectivityCubit>(
-          create: (BuildContext context) => ConnectivityCubit(),
-        ),
+        BlocProvider<ConnectivityCubit>.value(
+            value: ConnectivityCubit.shared,
+          ),
       ],
       child: Builder(
         builder: (context) {
@@ -1193,35 +1170,8 @@ class _InterventionFormState extends State<InterventionForm>
               listeners: [
                 BlocListener<ConnectivityCubit, ConnectivityStatus>(
                   listener: (context, state) async {
-                    // Skip the first state (initial state)
-                    if (_previousState != null && _previousState != state) {
-                      if (state == ConnectivityStatus.connected) {
-                        log('Showing toast: Internet Connected',
-                            name: 'ConnectivityScreen');
-                        showSimpleNotification(
-                          Text("Status : En ligne, synchronisation en cours"),
-                          background: Colors.green,
-                          duration: Duration(seconds: 5),
-                          position: NotificationPosition.bottom,
-                        );
-
-                        await Tools
-                            .readFileTraitementList(); // Your custom logic
-                      } else if (state == ConnectivityStatus.disconnected) {
-                        log('Showing toast: No Internet Connection',
-                            name: 'ConnectivityScreen');
-                        showSimpleNotification(
-                          Text("Status : Hors ligne"),
-                          background: Colors.red,
-                          duration: Duration(seconds: 5),
-                          position: NotificationPosition.bottom,
-                        );
-                      }
-                    }
-
-                    // Update the previous state
-                    _previousState = state;
-                  },
+                // Notices and offline sync are handled by ConnectivityCubit.
+              },
                 ),
               ],
               child: Scaffold(
@@ -1582,40 +1532,6 @@ class _InterventionFormState extends State<InterventionForm>
             ),
           );
         },
-      ),
-    );
-  }
-
-  // Method to create the custom title with elapsed time
-  Widget _buildTitleWithTime() {
-    // Format elapsed time into minutes and seconds
-    String formatTime(int seconds) {
-      int minutes = (seconds / 60).floor();
-      int remainingSeconds = seconds % 60;
-      return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
-    }
-
-    return RichText(
-      text: TextSpan(
-        children: [
-          TextSpan(
-            text: 'Intervention ',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-            ),
-          ),
-          TextSpan(
-            text: ' (Durée ${formatTime(_elapsedTime)})',
-            // Display time in MM:SS format
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.normal,
-              color: Colors.grey,
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -1,32 +1,25 @@
 import 'dart:async';
-import 'dart:developer';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:cool_alert/cool_alert.dart';
 import 'package:dartx/dartx.dart';
-import 'package:expand_widget/expand_widget.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:overlay_support/overlay_support.dart';
 import 'package:telcabo/Annulation.dart';
 import 'package:telcabo/DetailIntervention.dart';
 import 'package:telcabo/Intervention.dart';
-import 'package:telcabo/Intervention_blockage.dart';
-import 'package:telcabo/NotificationExample.dart';
 import 'package:telcabo/Planification.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
+import 'package:telcabo/demo/demo_mode.dart';
 import 'package:telcabo/ui/demande_card.dart';
 import 'package:telcabo/custome/connectivity_check.dart';
 import 'package:telcabo/custome/response_get_list_users.dart';
 import 'package:telcabo/models/response_get_demandes.dart';
 import 'package:telcabo/ui/DrawerWidget.dart';
-import 'package:telcabo/ui/InterventionHeaderInfoWidget.dart';
 import 'package:telcabo/ui/LoadingDialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -64,7 +57,10 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    // WidgetsBinding.instance.removeObserver(this);
+    _onMessageSub?.cancel();
+    _onMessageOpenedSub?.cancel();
+    _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -75,7 +71,6 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
     //   filterListByMap();
     // }
   }
-  ConnectivityStatus? _previousState; // Track the previous state
 
   @override
   Widget build(BuildContext context) {
@@ -102,40 +97,15 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
           BlocProvider<PlanificationFormBloc>(
             create: (BuildContext context) => PlanificationFormBloc(),
           ),
-          BlocProvider<ConnectivityCubit>(
-            create: (BuildContext context) =>
-                ConnectivityCubit(),
+          BlocProvider<ConnectivityCubit>.value(
+            value: ConnectivityCubit.shared,
           ),
         ],
         child: MultiBlocListener(
           listeners: [
             BlocListener<ConnectivityCubit, ConnectivityStatus>(
               listener: (context, state) async {
-                // Skip the first state (initial state)
-                if (_previousState != null && _previousState != state) {
-                  if (state == ConnectivityStatus.connected) {
-                    log('Showing toast: Internet Connected', name: 'ConnectivityScreen');
-                    showSimpleNotification(
-                      Text("Status : En ligne, synchronisation en cours"),
-                      background: Colors.green,
-                      duration: Duration(seconds: 5),
-                      position: NotificationPosition.bottom,
-                    );
-
-                    await Tools.readFileTraitementList(); // Your custom logic
-                  } else if (state == ConnectivityStatus.disconnected) {
-                    log('Showing toast: No Internet Connection', name: 'ConnectivityScreen');
-                    showSimpleNotification(
-                      Text("Status : Hors ligne"),
-                      background: Colors.red,
-                      duration: Duration(seconds: 5),
-                      position: NotificationPosition.bottom,
-                    );
-                  }
-                }
-
-                // Update the previous state
-                _previousState = state;
+                // Notices and offline sync are handled by ConnectivityCubit.
               },
             ),
           ],
@@ -300,150 +270,89 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
     );
   }
 
-  late final FirebaseMessaging _messaging;
-  PushNotification? _notificationInfo;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onMessageOpenedSub;
 
-  void registerNotification() async {
+  /// Reloads the demandes from the server and re-applies the active state
+  /// filter and search (a push used to reset the list to unfiltered).
+  Future<void> _reloadFromServer() async {
+    final items = await Tools.getDemandes();
+    if (!mounted) return;
+    Tools.demandesListSaved = items;
+    filterListByMap();
+  }
+
+  Future<void> registerNotification() async {
+    if (DemoMode.enabled) return;
     await Firebase.initializeApp();
-    _messaging = FirebaseMessaging.instance;
-
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-    NotificationSettings settings = await _messaging.requestPermission(
+    final settings = await FirebaseMessaging.instance.requestPermission(
       alert: true,
       badge: true,
       provisional: false,
       sound: true,
     );
-
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      print('User granted permission');
-
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-        print(
-            'Message title: ${message.notification?.title}, body: ${message.notification?.body}, data: ${message.data}');
-
-        final items = await Tools.getDemandes();
-
-        setState(() {
-          Tools.demandesListSaved = items;
-          demandesList = items;
-        });
-
-        if (_notificationInfo != null) {
-          // For displaying the notification as an overlay
-          showSimpleNotification(
-            Text(_notificationInfo!.title!),
-            leading: NotificationBadge(totalNotifications: 100),
-            subtitle: Text(_notificationInfo!.body!),
-            background: Colors.cyan.shade700,
-            duration: Duration(seconds: 2),
-          );
-        }
-      });
-    } else {
+    if (settings.authorizationStatus != AuthorizationStatus.authorized) {
       print('User declined or has not accepted permission');
+      return;
     }
+
+    // Subscriptions are cancelled in dispose(): they used to stack up on
+    // every login and call setState on a disposed screen.
+    _onMessageSub = FirebaseMessaging.onMessage.listen((message) async {
+      await _reloadFromServer();
+      final title = message.notification?.title;
+      if (mounted && title != null) {
+        showSimpleNotification(
+          Text(title),
+          subtitle: message.notification?.body != null
+              ? Text(message.notification!.body!)
+              : null,
+          background: AppColors.primary,
+          duration: const Duration(seconds: 3),
+        );
+      }
+    });
   }
 
-  // For handling notification when the app is in terminated state
-  checkForInitialMessage() async {
+  /// Opening the app from a notification (terminated or background state).
+  Future<void> checkForInitialMessage() async {
+    if (DemoMode.enabled) return;
     await Firebase.initializeApp();
-    RemoteMessage? initialMessage =
-        await FirebaseMessaging.instance.getInitialMessage();
+    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    if (initialMessage != null) await _reloadFromServer();
 
-    if (initialMessage != null) {
-      print("*** FirebaseMessaging.instance.getInitialMessage() ***");
-
-      PushNotification notification = PushNotification(
-        title: initialMessage.notification?.title,
-        body: initialMessage.notification?.body,
-        dataTitle: initialMessage.data['title'],
-        dataBody: initialMessage.data['body'],
-      );
-
-      // Tools.getDemandes();
-
-      final items = await Tools.getDemandes();
-
-      setState(() {
-        Tools.demandesListSaved = items;
-        demandesList = items;
-      });
-    }
-
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) async {
-      print("*** onMessageOpenedApp ***");
-
-      PushNotification notification = PushNotification(
-        title: message.notification?.title,
-        body: message.notification?.body,
-        dataTitle: message.data['title'],
-        dataBody: message.data['body'],
-      );
-
-      // Tools.getDemandes();
-      final items = await Tools.getDemandes();
-
-      setState(() {
-        Tools.demandesListSaved = items;
-        demandesList = items;
-      });
-    });
+    _onMessageOpenedSub =
+        FirebaseMessaging.onMessageOpenedApp.listen((_) => _reloadFromServer());
   }
 
   @override
   void initState() {
-    // WidgetsBinding.instance.addObserver(this);
     super.initState();
-    Tools.getDemandes();
-
     _initDemandesData = _initList();
 
     registerNotification();
     checkForInitialMessage();
 
     Tools.readFileTraitementList();
-
-    // Tools.signInWithGoogle();
   }
 
   Future<void> _initList() async {
     final items = await Tools.getListDemandeFromLocalAndINternet();
-    setState(() {
-      Tools.demandesListSaved = items;
-      demandesList = items;
-    });
+    if (!mounted) return;
+    Tools.demandesListSaved = items;
+    filterListByMap();
   }
 
   Future<void> _refreshList() async {
-    var items = await Tools.getListDemandeFromLocalAndINternet();
+    final items = await Tools.getListDemandeFromLocalAndINternet();
+    if (!mounted) return;
     Tools.demandesListSaved = items;
-
-    if (Tools.currentDemandesEtatFilter.isNotEmpty) {
-      items = ResponseGetDemandesList(
-          demandes: Tools.demandesListSaved?.demandes?.where((element) {
-        return element.etatId == Tools.currentDemandesEtatFilter;
-      }).toList());
-    }
     filterListByMap();
 
     await Tools.callWSGetEtats();
     await Tools.callWSGetFieldOptions();
-  }
-
-  Future<void> filterListByCLient(String client) async {
-    final items = ResponseGetDemandesList(
-        demandes: Tools.demandesListSaved?.demandes?.where((element) {
-      print("check ${element.consommateur}");
-      return element.consommateur
-              ?.toLowerCase()
-              .contains(client.toLowerCase()) ??
-          false;
-    }).toList());
-    setState(() {
-      demandesList = items;
-    });
   }
 
   Future<void> filterListByMap() async {
@@ -496,25 +405,13 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
       return shouldAdd;
     }).toList());
 
+    if (!mounted) return;
     setState(() {
       demandesList = items;
     });
   }
 
   Future<void> filterByType() async {
-    final items = ResponseGetDemandesList(
-        demandes: Tools.demandesListSaved?.demandes?.where((element) {
-      if (Tools.currentDemandesEtatFilter.isNotEmpty) {
-        return (Tools.currentDemandesEtatFilter == element.etatId);
-      } else {
-        return true;
-      }
-    }).toList());
-
-    // setState(() {
-    //   demandesList = items;
-    // });
-
     filterListByMap();
   }
 

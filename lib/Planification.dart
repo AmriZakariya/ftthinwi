@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:cool_alert/cool_alert.dart';
 // import 'package:dartx/dartx.dart';
 import 'package:dio/dio.dart';
@@ -13,8 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_social_share_plugin/flutter_social_share.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:overlay_support/overlay_support.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ToolsExtra.dart';
@@ -135,7 +131,8 @@ class PlanificationFormBloc extends FormBloc<String, String> {
 
       print(apiRespon);
 
-      if (apiRespon.data == "000") {
+      // Same success check as the other forms.
+      if (apiRespon.data.toString().contains("000")) {
         return "000";
       }
 
@@ -197,7 +194,6 @@ class PlanificationFormBloc extends FormBloc<String, String> {
         "user_id": Tools.userId,
         "Traitement[date]": dateNowFormatted,
         "Traitement[currentAddress]": currentAddress,
-        "Traitement[commentaire_sup]": "commentaire_sup"
       });
 
       print(formDateValues);
@@ -331,7 +327,6 @@ class _PlanificationFormState extends State<PlanificationForm>
 
   late Animation<double> _animation;
   late AnimationController _animationController;
-  ConnectivityStatus? _previousState; // Track the previous state
 
   @override
   void initState() {
@@ -354,10 +349,9 @@ class _PlanificationFormState extends State<PlanificationForm>
         BlocProvider<PlanificationFormBloc>(
           create: (BuildContext context) => PlanificationFormBloc(),
         ),
-        BlocProvider<ConnectivityCubit>(
-          create: (BuildContext context) =>
-              ConnectivityCubit(),
-        ),
+        BlocProvider<ConnectivityCubit>.value(
+            value: ConnectivityCubit.shared,
+          ),
       ],
       child: Builder(
         builder: (context) {
@@ -369,32 +363,8 @@ class _PlanificationFormState extends State<PlanificationForm>
               listeners: [
                 BlocListener<ConnectivityCubit, ConnectivityStatus>(
                   listener: (context, state) async {
-                    // Skip the first state (initial state)
-                    if (_previousState != null && _previousState != state) {
-                      if (state == ConnectivityStatus.connected) {
-                        log('Showing toast: Internet Connected', name: 'ConnectivityScreen');
-                        showSimpleNotification(
-                          Text("Status : En ligne, synchronisation en cours"),
-                          background: Colors.green,
-                          duration: Duration(seconds: 5),
-                          position: NotificationPosition.bottom,
-                        );
-
-                        await Tools.readFileTraitementList(); // Your custom logic
-                      } else if (state == ConnectivityStatus.disconnected) {
-                        log('Showing toast: No Internet Connection', name: 'ConnectivityScreen');
-                        showSimpleNotification(
-                          Text("Status : Hors ligne"),
-                          background: Colors.red,
-                          duration: Duration(seconds: 5),
-                          position: NotificationPosition.bottom,
-                        );
-                      }
-                    }
-
-                    // Update the previous state
-                    _previousState = state;
-                  },
+                // Notices and offline sync are handled by ConnectivityCubit.
+              },
                 ),
               ],
               child: Scaffold(

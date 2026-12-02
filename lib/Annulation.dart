@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:cool_alert/cool_alert.dart';
 // import 'package:dartx/dartx.dart';
 import 'package:dio/dio.dart';
@@ -12,13 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_social_share_plugin/flutter_social_share.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ToolsExtra.dart';
 import 'package:telcabo/ui/InterventionHeaderInfoWidget.dart';
 import 'package:telcabo/ui/LoadingDialog.dart';
-import 'package:telcabo/ui/SuccessScreen.dart';
 import 'package:timelines_plus/timelines_plus.dart';
 
 import 'custome/connectivity_check.dart';
@@ -120,7 +117,8 @@ class AnnulationFormBloc extends FormBloc<String, String> {
 
       print(apiRespon);
 
-      if (apiRespon.data == "000") {
+      // Same success check as the other forms.
+      if (apiRespon.data.toString().contains("000")) {
         return "000";
       }
 
@@ -181,7 +179,6 @@ class AnnulationFormBloc extends FormBloc<String, String> {
         "user_id": Tools.userId,
         "Traitement[date]": dateNowFormatted,
         "Traitement[currentAddress]": currentAddress,
-        "Traitement[commentaire_sup]": "commentaire_sup"
       });
 
       print(formDateValues);
@@ -198,16 +195,10 @@ class AnnulationFormBloc extends FormBloc<String, String> {
           print("Tools.selectedDemande ==> ${Tools.selectedDemande?.etape}");
           print("state.currentStep ==> ${state.currentStep}");
 
-          Tools.currentStep = (Tools.selectedDemande?.etape ?? 1) - 1;
-          // currentStepValueNotifier.value = Tools.currentStep;
-
-          if (((Tools.selectedDemande?.etape ?? 1) - 1) <= state.currentStep) {
-            commentaireTextField.updateValue("");
-            emitFailure(failureResponse: "sameStep");
-          } else {
-            commentaireTextField.updateValue("");
-            emitSuccess(canSubmitAgain: true);
-          }
+          // `etape` is never sent by the backend, so the old step comparison
+          // always took the "same step" branch and never reached success.
+          commentaireTextField.updateValue("");
+          emitSuccess(canSubmitAgain: true);
           // }else {
           //   emitFailure(failureResponse: "WS");
           // }
@@ -353,10 +344,9 @@ class _AnnulationFormState extends State<AnnulationForm>
         BlocProvider<AnnulationFormBloc>(
           create: (BuildContext context) => AnnulationFormBloc(),
         ),
-        BlocProvider<ConnectivityCubit>(
-          create: (BuildContext context) =>
-              ConnectivityCubit(),
-        ),
+        BlocProvider<ConnectivityCubit>.value(
+            value: ConnectivityCubit.shared,
+          ),
       ],
       child: Builder(
         builder: (context) {
@@ -537,19 +527,11 @@ class _AnnulationFormState extends State<AnnulationForm>
                         Tools.selectedDemande?.commentaires?.length ?? 0;
                     CoolAlert.show(
                       context: context,
-                      type: CoolAlertType.error,
-                      text: "Enregistré avec succès",
-                      // autoCloseDuration: Duration(seconds: 2),
+                      type: CoolAlertType.success,
+                      text: "Demande annulée",
                       title: "Succès",
                     );
-
-                    Tools.currentStep = state.currentStep;
                     context.read<AnnulationFormBloc>().clearInputs();
-
-                    if (state.stepCompleted == state.lastStep) {
-                      Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => SuccessScreen()));
-                    }
                   },
                   onFailure: (context, state) {
                     print("FormBlocListener onFailure");

@@ -309,24 +309,12 @@ The app is sold under the generic name **Raccordement App**. Everything client-f
 
 High-severity bugs were fixed in this pass (see the maintenance log). The items below are known and **not yet fixed**.
 
-**Medium**
-- FCM `onMessage`/`onMessageOpenedApp` listeners in `DemandeList` are never cancelled and call `setState` without a `mounted` check; they stack up after each re-login.
-- Each form screen creates its own `ConnectivityCubit` (the replay is now guarded, but several google.com probes still run every 30 s).
-- `numSlimboxTextField` is shown in the intervention form but not added to the bloc, so `Traitement[num_slimbox]` is never sent.
-- The `plaque` dropdown is not pre-filled from `plaque_id`.
-- `updateInputsFromDemande()` is `async void` and races `emitLoaded()`.
-- Blockage text fields (cable/boîtier/tube) are not pre-filled from the demande.
-
-**Low**
-- Planification/Annulation send a literal `"commentaire_sup"` placeholder.
-- Success check is `== "000"` in Planification/Annulation but `contains("000")` elsewhere.
-- Annulation never reaches `emitSuccess` (`etape` is never parsed); it always shows the "same step" success dialog.
-- Card "Offre tarifaire" shows the offer id, not its name.
-- `QrScannerTextFieldBlocBuilder` checks `name == "adresse_mac"` but the bloc is named `Traitement[adresse_mac]`, so MAC auto-formatting never runs.
-- Logout only clears `isOnline` (user id, role and cached list stay).
-- `getDemandes` is called twice on list load. The intervention screen rebuilds every second (clock timer).
-- Dead/test code: `TestWatermark.dart`, `UploadTest.dart`, parts of `NotificationExample.dart`, large commented-out blocks, many unused imports (`flutter analyze`: ~190 infos/warnings, 0 errors).
+All high- and medium-severity issues from the 2026-12 audit are fixed (see the maintenance log). The issues still open are low severity:
+- `Tools` is a large class of static globals (state, API, cache); it is hard to test.
+- `flutter analyze` still reports ~140 infos/warnings (old style, `print` calls, deprecated APIs), with 0 errors.
+- The call button dials a hard-coded routing number before the client's number (`tel://0665501780,…`); make it configurable per client.
 - `assets/images/` contains ~39 MB of unused design files and zips (not bundled, but they bloat the repo).
+- Release builds are still signed with the debug key.
 
 **Roadmap (recommended before selling to a new client)**
 1. Release signing, versioning from pubspec, CI build (GitHub Actions).
@@ -363,3 +351,22 @@ High-severity bugs were fixed in this pass (see the maintenance log). The items 
   - Signature no longer required when one is already on file.
   - HTTP timeouts added: the app previously hung on the splash screen when the backend was down.
 - **Security:** service-account key removed from the app, TLS override limited to debug, hard-coded credentials removed.
+
+### 2026-12 — Remaining bug fixes
+- FCM listeners are cancelled on dispose and check `mounted`. They no longer stack up after re-login, and a push keeps the active filter and search.
+- One shared `ConnectivityCubit`: one probe, one online/offline notice and one offline sync, instead of one per open screen.
+- Intervention form:
+  - `num_slimbox` is now sent (optional)
+  - the plaque is pre-filled
+  - the pre-fill is awaited before the form shows
+  - the per-second full rebuild is removed
+  - the animation controller is disposed
+- Blockage form: the cable field is pre-filled from `cable`, not `cable_fibre`.
+- Planification/Annulation:
+  - the placeholder `commentaire_sup` is no longer sent
+  - the same success check as the other forms
+  - Annulation now reaches its success path, with a "Demande annulée" message
+- MAC-address formatting after a scan now runs.
+- Logout clears the session (user, role, user list, filters, cached list) but keeps the offline queue and "Se souvenir de moi".
+- The list is no longer loaded twice on start.
+- Removed dead code (`TestWatermark`, `UploadTest`, `NotificationExample`, `LatitudeLongitudeTextFieldsBlocBuilder`) and unused imports.

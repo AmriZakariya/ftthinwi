@@ -161,7 +161,6 @@ class _MyAppState extends State<MyApp> {
           theme: AppTheme.light(),
           // home: WizardForm(),
           // home: InterventionFormStep1(),
-          // home: TestWatermark(),
           home: SplashPage(),
           // home: FutureBuilder<bool>(
           //     future: _checkLogin(),

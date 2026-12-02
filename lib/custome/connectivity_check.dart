@@ -4,6 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'dart:developer' as developer;
 
+import 'package:flutter/material.dart';
+import 'package:overlay_support/overlay_support.dart';
+import 'package:telcabo/Tools.dart';
 import 'package:telcabo/demo/demo_mode.dart';
 
 enum ConnectivityStatus { initial, connected, disconnected }
@@ -13,7 +16,12 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
   StreamSubscription? _connectivitySubscription;
   Timer? _periodicCheckTimer;
 
-  ConnectivityCubit() : super(ConnectivityStatus.initial) {
+  /// Single app-wide instance. Screens use `BlocProvider.value` so it is
+  /// never closed; it used to be created per screen, which multiplied the
+  /// google.com probes, the notices and the offline-queue syncs.
+  static final ConnectivityCubit shared = ConnectivityCubit._();
+
+  ConnectivityCubit._() : super(ConnectivityStatus.initial) {
     developer.log('ConnectivityCubit initialized', name: 'ConnectivityCubit');
     _init();
     _startPeriodicCheck();
@@ -90,9 +98,29 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
     });
   }
 
-  /// Async checks can finish after the cubit is closed (screen popped).
+  /// Emits only real changes; on a change after start-up, notifies the user
+  /// and replays the offline queue when the connection comes back.
   void _safeEmit(ConnectivityStatus status) {
-    if (!isClosed) emit(status);
+    if (isClosed || status == state) return;
+    final previous = state;
+    emit(status);
+    if (previous == ConnectivityStatus.initial) return;
+    if (status == ConnectivityStatus.connected) {
+      showSimpleNotification(
+        const Text("En ligne : synchronisation en cours"),
+        background: Colors.green,
+        duration: const Duration(seconds: 4),
+        position: NotificationPosition.bottom,
+      );
+      Tools.readFileTraitementList();
+    } else if (status == ConnectivityStatus.disconnected) {
+      showSimpleNotification(
+        const Text("Hors ligne : les saisies seront envoyées plus tard"),
+        background: Colors.red,
+        duration: const Duration(seconds: 4),
+        position: NotificationPosition.bottom,
+      );
+    }
   }
 
   @override

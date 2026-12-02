@@ -62,7 +62,8 @@ class _QrScannerTextFieldBlocBuilderState
                   if (scannedValue != null && scannedValue is String) {
                     String formattedValue = scannedValue;
 
-                    if (widget.qrCodeTextFieldBloc.name == "adresse_mac") {
+                    // The bloc is named "Traitement[adresse_mac]", so match on the suffix.
+                    if (widget.qrCodeTextFieldBloc.name.contains("adresse_mac")) {
                       formattedValue = _formatMacAddress(scannedValue);
                     }
 

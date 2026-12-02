@@ -837,6 +837,29 @@ class Tools {
     return false;
   }
 
+  /// Clears the session on logout. Keeps the login for "Se souvenir de moi"
+  /// and the offline queue (unsent work must not be lost).
+  static Future<void> logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in ['isOnline', 'userId', 'userName', 'role_id', 'userList']) {
+      await prefs.remove(key);
+    }
+    userId = "";
+    userName = "";
+    roleId = "";
+    userList = [];
+    selectedDemande = null;
+    demandesListSaved = null;
+    searchFilter = {};
+    currentDemandesEtatFilter = "";
+    try {
+      // The cached list belongs to the previous user.
+      if (fileDemandesList.path.isNotEmpty) fileDemandesList.writeAsStringSync("");
+    } catch (e) {
+      _logError("logout: could not clear cached demandes", e);
+    }
+  }
+
   /// Determines the device's current position.
   static Future<Position> determinePosition() async {
     _log("determinePosition started");

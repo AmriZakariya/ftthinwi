@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:cool_alert/cool_alert.dart';
 
 // import 'package:dartx/dartx.dart';
@@ -15,10 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_social_share_plugin/flutter_social_share.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as imagePLugin;
 import 'package:image_picker/image_picker.dart';
-import 'package:overlay_support/overlay_support.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
@@ -376,7 +372,7 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
         key: 'substatut',
       );
 
-      updateInputsFromDemande();
+      await updateInputsFromDemande();
       updateValidatorFromDemande();
 
       emitLoaded();
@@ -626,7 +622,7 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
   }
 
 
-  void updateInputsFromDemande() async {
+  Future<void> updateInputsFromDemande() async {
     try {
 
       var responseGetFieldOptions =
@@ -641,7 +637,8 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
       );
 
       // Update text fields
-      cableFibreTextField.updateValue(Tools.selectedDemande?.cableFibre ?? "");
+      // This field is Blockage[cable]: prefill from `cable`, not `cable_fibre`.
+      cableFibreTextField.updateValue(Tools.selectedDemande?.cable ?? "");
       boitierTextField.updateValue(Tools.selectedDemande?.boitier ?? "");
       tubeTextField.updateValue(Tools.selectedDemande?.tube ?? "");
       numSlimboxTextField.updateValue(Tools.selectedDemande?.numSlimbox ?? "");
@@ -768,7 +765,6 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
 
   late Animation<double> _animation;
   late AnimationController _animationController;
-  ConnectivityStatus? _previousState; // Track the previous state
 
   @override
   void initState() {
@@ -791,10 +787,9 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
         BlocProvider<InterventionBlockageFormBLoc>(
           create: (BuildContext context) => InterventionBlockageFormBLoc(),
         ),
-        BlocProvider<ConnectivityCubit>(
-          create: (BuildContext context) =>
-              ConnectivityCubit(),
-        ),
+        BlocProvider<ConnectivityCubit>.value(
+            value: ConnectivityCubit.shared,
+          ),
       ],
       child: Builder(
         builder: (context) {
@@ -806,32 +801,8 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
               listeners: [
                 BlocListener<ConnectivityCubit, ConnectivityStatus>(
                   listener: (context, state) async {
-                    // Skip the first state (initial state)
-                    if (_previousState != null && _previousState != state) {
-                      if (state == ConnectivityStatus.connected) {
-                        log('Showing toast: Internet Connected', name: 'ConnectivityScreen');
-                        showSimpleNotification(
-                          Text("Status : En ligne, synchronisation en cours"),
-                          background: Colors.green,
-                          duration: Duration(seconds: 5),
-                          position: NotificationPosition.bottom,
-                        );
-
-                        await Tools.readFileTraitementList(); // Your custom logic
-                      } else if (state == ConnectivityStatus.disconnected) {
-                        log('Showing toast: No Internet Connection', name: 'ConnectivityScreen');
-                        showSimpleNotification(
-                          Text("Status : Hors ligne"),
-                          background: Colors.red,
-                          duration: Duration(seconds: 5),
-                          position: NotificationPosition.bottom,
-                        );
-                      }
-                    }
-
-                    // Update the previous state
-                    _previousState = state;
-                  },
+                // Notices and offline sync are handled by ConnectivityCubit.
+              },
                 ),
               ],
               child: Scaffold(

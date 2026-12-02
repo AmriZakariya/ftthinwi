@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
 
@@ -169,8 +168,7 @@ class DrawerWidget extends StatelessWidget {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               onTap: () async {
-                final prefs = await SharedPreferences.getInstance();
-                prefs.remove('isOnline');
+                await Tools.logout();
                 if (!context.mounted) return;
                 Navigator.of(context).pushReplacement(MaterialPageRoute(
                   builder: (_) => LoginForm(),
