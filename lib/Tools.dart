@@ -25,6 +25,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:telcabo/demo/demo_backend.dart';
 import 'package:telcabo/demo/demo_mode.dart';
 import 'package:telcabo/ui/brand.dart';
+import 'package:telcabo/offline/offline_queue.dart';
 import 'custome/response_get_list_users.dart';
 
 /// Utility class for network calls, file handling, and data caching.
@@ -156,9 +157,11 @@ class Tools {
 
   static List<User> userList = [];
   /// Initialize local files used for caching.
-  static void initFiles() {
+  /// Must be awaited before any download: the first downloads used to run
+  /// before the file paths were set and were silently not cached.
+  static Future<void> initFiles() {
     _log("initFiles started");
-    getApplicationDocumentsDirectory().then((Directory directory) {
+    return getApplicationDocumentsDirectory().then((Directory directory) {
       filePannesList = File("${directory.path}/filePannesList.json");
       fileEtatsList = File("${directory.path}/fileEtatsList.json");
       fileFieldOptions = File("${directory.path}/fileFieldOptions.json");
@@ -337,103 +340,56 @@ class Tools {
   }
 
   /// Reads the traitement list from local file and tries to sync it with API.
-  static bool _syncInProgress = false;
-
-  static Future<void> readFileTraitementList() async {
-    // Several screens listen to connectivity and call this at the same time;
-    // without this guard the queue was sent twice or overwritten.
-    if (_syncInProgress) {
-      _log("readFileTraitementList: sync already running, skipped");
-      return;
-    }
-    _syncInProgress = true;
-    _log("readFileTraitementList started");
-    try {
-      String fileContent = fileTraitementList.readAsStringSync();
-      if (fileContent.isNotEmpty) {
-        _log("readFileTraitementList: file content: $fileContent");
-        Map<String, dynamic> demandeListMap = json.decode(fileContent);
-        List traitementList = demandeListMap.values.elementAt(0);
-        List traitementListResult = [];
-
-        for (var element in traitementList) {
-          var isUpdated = false;
-          Map<String, dynamic> jsonMapContent = jsonDecode(element);
-          if (jsonMapContent["data_source"] == "INTERVENTION") {
-            isUpdated = await callWsAddMobileFromLocale(jsonMapContent);
-          }else if(jsonMapContent["data_source"] == "BLOCkAGE"){
-            isUpdated = await callWsBlockageMobileFromLocale(jsonMapContent);
-          }else if(jsonMapContent["data_source"] == "PLANIFICATION"){
-            isUpdated = await callWsPlanificationFromLocale(jsonMapContent);
-          }else if(jsonMapContent["data_source"] == "ANNULATION"){
-            isUpdated = await callWsAnnulationFromLocale(jsonMapContent);
-          }
-          if (!isUpdated) {
-            traitementListResult.add(element);
-          }
-        }
-
-        Map rsultMap = {"traitementList": traitementListResult};
-        fileTraitementList.writeAsStringSync(json.encode(rsultMap));
-      } else {
-        _log("readFileTraitementList: empty file");
+  /// Replays the offline queue (see OfflineQueue), then refreshes the list
+  /// so the server state replaces the local optimistic update.
+  static Future<SyncResult> readFileTraitementList() async {
+    final result = await OfflineQueue.sync();
+    if (result.sent > 0) {
+      try {
+        demandesListSaved = await getDemandes();
+        demandeListKey.currentState?.filterListByMap();
+      } catch (e) {
+        _logError("readFileTraitementList: refresh after sync failed", e);
       }
-    } catch (e, st) {
-      _logError("readFileTraitementList exception", e, st);
-    } finally {
-      _syncInProgress = false;
     }
+    return result;
   }
 
-  /// Prepares a single image field (apply watermark if needed).
-  static Future<void> _prepareImageField(Map<String, dynamic> jsonMapContent,
-      String field, String currentDate, String currentAddress) async {
-    if (jsonMapContent[field] == null ||
-        jsonMapContent[field] == "null" ||
-        jsonMapContent[field] == "") return;
+  /// Error code returned by the forms when the server can't be reached, so
+  /// they can fall back to the offline queue instead of losing the input.
+  static const String networkErrorCode = "__NETWORK__";
 
-    final splitted = jsonMapContent[field].split(";;");
-    String imagePath = splitted[0];
-    String imageName = splitted[1];
+  /// True when the request never got a usable answer (no connection,
+  /// timeout, or server error 5xx), as opposed to a business refusal.
+  static bool isServerUnreachable(DioError e) {
+    final status = e.response?.statusCode;
+    return status == null || status >= 500;
+  }
 
-    // return if imagePath or imageName is empty or null
-    if (imagePath.isEmpty || imageName.isEmpty) {
-      return;
-    }
-
-    try {
-      if (localWatermark) {
-        final fileResult = File(imagePath);
-        final image = imagePlugin.decodeImage(fileResult.readAsBytesSync());
-        if (image != null) {
-          // Add watermark text if needed:
-          // For example:
-          // imagePlugin.drawString(image, imagePlugin.arial_24, 0, 0, currentDate);
-          // imagePlugin.drawString(image, imagePlugin.arial_24, 0, 32, currentAddress);
-
-          Directory dir = await getApplicationDocumentsDirectory();
-          File fileResultWithWatermark =
-              File("${dir.path}/${DateTime.now().millisecondsSinceEpoch}.png");
-          fileResultWithWatermark
-              .writeAsBytesSync(imagePlugin.encodePng(image));
-          XFile xfileResult = XFile(fileResultWithWatermark.path);
-
-          jsonMapContent[field] = MultipartFile.fromFileSync(
-            xfileResult.path,
-            filename: xfileResult.name,
-          );
-        }
-      } else {
-        jsonMapContent[field] = MultipartFile.fromFileSync(
-          imagePath,
-          filename: imageName,
-        );
+  /// Applies a submitted change to the local copy right away (offline save),
+  /// so the list shows the new state before the server confirms it.
+  static void applyLocalUpdate({
+    required String demandeId,
+    String? etatId,
+    String? dateRdv,
+  }) {
+    final list = demandesListSaved?.demandes ?? [];
+    for (final d in [...list, if (selectedDemande != null) selectedDemande!]) {
+      if (d.id != demandeId) continue;
+      if (etatId != null && etatId.isNotEmpty) {
+        d.etatId = etatId;
+        final etat = readfileEtatsList()
+            .etats
+            ?.where((e) => e.id == etatId)
+            .toList();
+        if (etat != null && etat.isNotEmpty) d.etatName = etat.first.name ?? d.etatName;
       }
-    } catch (e, st) {
-      _logError("_prepareImageField: Exception for field $field", e, st);
-      // jsonMapContent[field] = null;
-      return;
+      if (dateRdv != null && dateRdv.isNotEmpty) d.dateRdv = dateRdv;
     }
+    if (demandesListSaved != null) {
+      writeToFileDemandeList(demandesListSaved!.toJson());
+    }
+    demandeListKey.currentState?.filterListByMap();
   }
 
   static Future<bool> callAffectUserAPI(String userId, String demandeId) async {
@@ -472,205 +428,6 @@ class Tools {
       return (apiResponse.data.contains("000"));
     } catch (e, st) {
       _logError("callAffectUserAPI: Exception", e, st);
-      return false;
-    }
-  }
-
-  /// Calls API to add mobile data from locale.
-  static Future<bool> callWsAddMobileFromLocale(
-      Map<String, dynamic> jsonMapContent) async {
-    _log("callWsAddMobileFromLocale started");
-    String currentAddress;
-    try {
-      currentAddress = await getAddressFromLatLng();
-    } catch (e) {
-      _logError("callWsAddMobileFromLocale: Failed to get address", e);
-      return false;
-    }
-
-    String currentDate = jsonMapContent["date"];
-
-    // List of fields that might contain images
-    List<String> imageFields = [
-      "p_routeur_allume",
-      "p_test_signal_via_pm",
-      "p_prise_avant",
-      "p_prise_apres",
-      "p_passage_cable_avant",
-      "p_passage_cable_apres",
-      "p_cassette_recto",
-      "p_cassette_verso",
-      "p_speed_test",
-      "p_dos_routeur_cin",
-      "p_nap_fat_bb_ouvert",
-      "p_nap_fat_bb_ferme",
-      "p_slimbox_ouvert",
-      "p_slimbox_ferme",
-      "signature",
-    ];
-
-    // Prepare image fields
-    for (var field in imageFields) {
-      await _prepareImageField(
-          jsonMapContent, field, currentDate, currentAddress);
-    }
-
-    jsonMapContent.addAll({"isOffline": true});
-    FormData formData = FormData.fromMap(jsonMapContent);
-
-    try {
-      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
-      _log("callWsAddMobileFromLocale: calling API");
-      Response apiRespon = await dio.post(
-        "$baseUrl/traitements/add_mobile",
-        data: formData,
-        options: Options(
-          method: "POST",
-          headers: {
-            'Content-Type': 'multipart/form-data;charset=UTF-8',
-          },
-        ),
-      );
-
-      _log("callWsAddMobileFromLocale: Response ${apiRespon.data}");
-      return (apiRespon.data.contains("000"));
-    } catch (e, st) {
-      _logError("callWsAddMobileFromLocale: Exception", e, st);
-      return false;
-    }
-  }
-
-  /// Calls API to add mobile data from locale.
-  static Future<bool> callWsBlockageMobileFromLocale(
-      Map<String, dynamic> jsonMapContent) async {
-    _log("callWsAddMobileFromLocale started");
-    String currentAddress;
-    try {
-      currentAddress = await getAddressFromLatLng();
-    } catch (e) {
-      _logError("callWsAddMobileFromLocale: Failed to get address", e);
-      return false;
-    }
-
-    String currentDate = jsonMapContent["date"];
-
-    // List of fields that might contain images
-    List<String> imageFields = [
-      "p_trace_avant_1",
-      "p_trace_avant_2",
-      "p_trace_avant_3",
-      "p_trace_avant_4",
-      "p_trace_apres_1",
-      "p_trace_apres_2",
-      "p_trace_apres_3",
-      "p_trace_apres_4",
-      "p_position_plan_1",
-      "p_position_plan_2",
-    ];
-
-    // Prepare image fields
-    for (var field in imageFields) {
-      await _prepareImageField(
-          jsonMapContent, field, currentDate, currentAddress);
-    }
-
-    jsonMapContent.addAll({"isOffline": true});
-    FormData formData = FormData.fromMap(jsonMapContent);
-
-    try {
-      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
-      _log("blockage_mobile callWsAddMobileFromLocale: calling API");
-      Response apiRespon = await dio.post(
-        "$baseUrl/traitements/blockage_mobile",
-        data: formData,
-        options: Options(
-          method: "POST",
-          headers: {
-            'Content-Type': 'multipart/form-data;charset=UTF-8',
-          },
-        ),
-      );
-
-      _log("blockage_mobile callWsAddMobileFromLocale: Response ${apiRespon.data}");
-      return (apiRespon.data.contains("000"));
-    } catch (e, st) {
-      _logError("blockage_mobile callWsAddMobileFromLocale: Exception", e, st);
-      return false;
-    }
-  }
-
-  /// Calls API to add mobile data from locale.
-  static Future<bool> callWsPlanificationFromLocale(
-      Map<String, dynamic> jsonMapContent) async {
-    _log("callWsAddMobileFromLocale started");
-    String currentAddress;
-    try {
-      currentAddress = await getAddressFromLatLng();
-    } catch (e) {
-      _logError("callWsAddMobileFromLocale: Failed to get address", e);
-      return false;
-    }
-
-
-    jsonMapContent.addAll({"isOffline": true});
-    FormData formData = FormData.fromMap(jsonMapContent);
-
-    try {
-      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
-      _log("blockage_mobile callWsAddMobileFromLocale: calling API");
-      Response apiRespon = await dio.post(
-        "$baseUrl/demandes/planifier_mobile",
-        data: formData,
-        options: Options(
-          method: "POST",
-          headers: {
-            'Content-Type': 'multipart/form-data;charset=UTF-8',
-          },
-        ),
-      );
-
-      _log("blockage_mobile callWsAddMobileFromLocale: Response ${apiRespon.data}");
-      return (apiRespon.data.contains("000"));
-    } catch (e, st) {
-      _logError("blockage_mobile callWsAddMobileFromLocale: Exception", e, st);
-      return false;
-    }
-  }
-
-  /// Calls API to add mobile data from locale.
-  static Future<bool> callWsAnnulationFromLocale(
-      Map<String, dynamic> jsonMapContent) async {
-    _log("callWsAddMobileFromLocale started");
-    String currentAddress;
-    try {
-      currentAddress = await getAddressFromLatLng();
-    } catch (e) {
-      _logError("callWsAddMobileFromLocale: Failed to get address", e);
-      return false;
-    }
-
-
-    jsonMapContent.addAll({"isOffline": true});
-    FormData formData = FormData.fromMap(jsonMapContent);
-
-    try {
-      Dio dio = createDio()..interceptors.add(dioLoggerInterceptor);
-      _log("blockage_mobile callWsAddMobileFromLocale: calling API");
-      Response apiRespon = await dio.post(
-        "$baseUrl/demandes/annuler_mobile",
-        data: formData,
-        options: Options(
-          method: "POST",
-          headers: {
-            'Content-Type': 'multipart/form-data;charset=UTF-8',
-          },
-        ),
-      );
-
-      _log("blockage_mobile callWsAddMobileFromLocale: Response ${apiRespon.data}");
-      return (apiRespon.data.contains("000"));
-    } catch (e, st) {
-      _logError("blockage_mobile callWsAddMobileFromLocale: Exception", e, st);
       return false;
     }
   }
@@ -744,22 +501,20 @@ class Tools {
     }
   }
 
-  static  Future<bool> tryConnection() async {
-    developer.log('tryConnection called ', name: 'Tools');
+  /// Checks that the backend itself answers (not just "the internet").
+  static Future<bool> tryConnection() async {
     if (DemoMode.enabled) return true;
     try {
-      // Make a request to a reliable server (e.g., Google) with a timeout of 5 seconds
       final response = await http
-          .get(Uri.parse('https://www.google.com'))
-          .timeout(Duration(seconds: 5)); // Set a timeout of 5 seconds
-
-      return response.statusCode == 200; // If the request is successful, there is internet access
+          .get(Uri.parse(baseUrl))
+          .timeout(const Duration(seconds: 6));
+      return response.statusCode < 500;
     } on TimeoutException {
-      developer.log('Internet check timed out', name: 'Tools');
-      return false; // No internet access if the request times out
+      developer.log('Backend check timed out', name: 'Tools');
+      return false;
     } catch (e) {
-      developer.log('Error checking internet access: $e', name: 'Tools');
-      return false; // No internet access if there's an error
+      developer.log('Backend not reachable: $e', name: 'Tools');
+      return false;
     }
   }
 
@@ -1001,6 +756,19 @@ class Tools {
   }
 
   /// Offer label for an offre_id, from the cached field options.
+  /// Clears cached reference data and demandes (used when switching between
+  /// demo and real data). The offline queue is kept.
+  static Future<void> resetCachedData() async {
+    for (final f in [fileEtatsList, fileFieldOptions, fileDemandesList]) {
+      try {
+        if (f.path.isNotEmpty) f.writeAsStringSync("");
+      } catch (_) {}
+    }
+    _offreNames.clear();
+    demandesListSaved = null;
+    selectedDemande = null;
+  }
+
   static final Map<String, String> _offreNames = {};
   static String offreName(String? id) {
     if (id == null || id.isEmpty) return "";

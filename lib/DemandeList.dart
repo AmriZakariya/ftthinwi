@@ -16,6 +16,7 @@ import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/demo/demo_mode.dart';
 import 'package:telcabo/ui/demande_card.dart';
+import 'package:telcabo/offline/offline_queue.dart';
 import 'package:telcabo/custome/connectivity_check.dart';
 import 'package:telcabo/custome/response_get_list_users.dart';
 import 'package:telcabo/models/response_get_demandes.dart';
@@ -148,6 +149,22 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
                                 ),
                               ],
                             ),
+                          ),
+                          ValueListenableBuilder<int>(
+                            valueListenable: OfflineQueue.pending,
+                            builder: (context, count, _) => count == 0
+                                ? const SizedBox.shrink()
+                                : IconButton(
+                                    tooltip: "Envois en attente",
+                                    onPressed: () => showPendingSheet(context),
+                                    icon: Badge(
+                                      label: Text("$count"),
+                                      backgroundColor: const Color(0xFFF59E0B),
+                                      child: const Icon(
+                                          Icons.cloud_upload_outlined,
+                                          color: Colors.white),
+                                    ),
+                                  ),
                           ),
                           IconButton(
                             tooltip: "Résumé",
@@ -430,6 +447,119 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
       return "$name ($count)";
     }
     return "Mes demandes ($count)";
+  }
+
+  /// Offline queue: what is waiting, and a manual "sync now".
+  void showPendingSheet(BuildContext context) {
+    String clientOf(String id) {
+      for (final d in Tools.demandesListSaved?.demandes ?? []) {
+        if (d.id == id) return d.consommateur;
+      }
+      return "Demande $id";
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) {
+        bool syncing = false;
+        return StatefulBuilder(
+          builder: (sheetContext, setSheet) => FutureBuilder<List<QueueItem>>(
+            future: OfflineQueue.items(),
+            builder: (sheetContext, snap) {
+              final items = snap.data ?? [];
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text("Envois en attente",
+                          style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.text)),
+                      const SizedBox(height: 4),
+                      const Text(
+                          "Saisies enregistrées hors ligne. Elles sont envoyées automatiquement dès que le serveur est joignable.",
+                          style: TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 14),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight:
+                                MediaQuery.of(sheetContext).size.height * 0.45),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final it in items)
+                              Card(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                child: ListTile(
+                                  leading: Icon(
+                                    it.attempts >= OfflineQueue.warnAfterAttempts
+                                        ? Icons.error_outline_rounded
+                                        : Icons.schedule_rounded,
+                                    color: it.attempts >=
+                                            OfflineQueue.warnAfterAttempts
+                                        ? const Color(0xFFE5484D)
+                                        : const Color(0xFFF59E0B),
+                                  ),
+                                  title: Text(
+                                      "${QueueSource.label(it.source)} · ${clientOf(it.demandeId)}",
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600)),
+                                  subtitle: Text([
+                                    "Enregistré le ${it.created.day.toString().padLeft(2, '0')}/${it.created.month.toString().padLeft(2, '0')} à ${it.created.hour.toString().padLeft(2, '0')}:${it.created.minute.toString().padLeft(2, '0')}",
+                                    if (it.attempts > 0)
+                                      "${it.attempts} tentative(s) : ${it.lastError ?? ''}",
+                                  ].join("\n")),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: syncing
+                            ? null
+                            : () async {
+                                setSheet(() => syncing = true);
+                                final r = await Tools.readFileTraitementList();
+                                if (!sheetContext.mounted) return;
+                                setSheet(() => syncing = false);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(r.skipped && r.sent == 0
+                                        ? "Serveur injoignable, nouvel essai plus tard"
+                                        : "${r.sent} envoyé(s), ${r.failed} en échec"),
+                                  ),
+                                );
+                                if (OfflineQueue.pending.value == 0) {
+                                  Navigator.of(sheetContext).pop();
+                                }
+                              },
+                        icon: syncing
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.sync_rounded),
+                        label: const Text("Synchroniser maintenant"),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
   }
 
   /// Dashboard bottom sheet: KPIs and per-state distribution.

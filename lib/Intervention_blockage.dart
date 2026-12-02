@@ -17,6 +17,7 @@ import 'package:image/image.dart' as imagePLugin;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/offline/offline_queue.dart';
 import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ToolsExtra.dart';
 import 'package:telcabo/custome/ImageFieldBlocbuilder.dart';
@@ -292,69 +293,33 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
     );
   }
 
+  /// Saves the submission in the offline queue (photos are copied to app
+  /// storage there) and shows the new state in the list right away.
   Future<bool> writeToFileTraitementList(Map jsonMapContent) async {
-    jsonMapContent["data_source"] = "BLOCkAGE";
-    print("Writing to writeToFileTraitementList!");
-    Directory dir = await getApplicationDocumentsDirectory();
-    File fileTraitementList = new File(dir.path + "/fileTraitementList.json");
-
-    try {
-      final fieldBlocMapping = {
-        pTraceAvant_1_inputFieldBloc.name: pTraceAvant_1_inputFieldBloc,
-        pTraceAvant_2_inputFieldBloc.name: pTraceAvant_2_inputFieldBloc,
-        pTraceAvant_3_inputFieldBloc.name: pTraceAvant_3_inputFieldBloc,
-        pTraceAvant_4_inputFieldBloc.name: pTraceAvant_4_inputFieldBloc,
-        pTraceApres_1_InputFieldBloc.name: pTraceApres_1_InputFieldBloc,
-        pTraceApres_2_InputFieldBloc.name: pTraceApres_2_InputFieldBloc,
-        pTraceApres_3_InputFieldBloc.name: pTraceApres_3_InputFieldBloc,
-        pTraceApres_4_InputFieldBloc.name: pTraceApres_4_InputFieldBloc,
-        pPositionPlan_1_InputFieldBloc.name: pPositionPlan_1_InputFieldBloc,
-        pPositionPlan_2_FieldBloc.name: pPositionPlan_2_FieldBloc,
-      };
-
-      for (var mapKey in jsonMapContent.keys) {
-        final fieldBloc = fieldBlocMapping[mapKey];
-        if (fieldBloc != null) {
-          jsonMapContent[mapKey] =
-          fieldBloc.value == null
-              ? null
-              : "${fieldBloc.value?.path};;${fieldBloc.value?.name}";
-        }
-      }
-
-      String fileContent = fileTraitementList.readAsStringSync();
-      print("file content ==> ${fileContent}");
-
-      if (fileContent.isEmpty) {
-        print("empty file");
-
-        Map emptyMap = {"traitementList": []};
-
-        fileTraitementList.writeAsStringSync(json.encode(emptyMap));
-
-        fileContent = fileTraitementList.readAsStringSync();
-      }
-
-      Map traitementListMap = json.decode(fileContent);
-
-      print("file content decode ==> ${traitementListMap}");
-
-      List traitementList = traitementListMap["traitementList"];
-
-      print("traitementList ==> ${traitementList}");
-      print("jsonMapContent ==> ${jsonMapContent}");
-      traitementList.add(json.encode(jsonMapContent));
-
-      traitementListMap["traitementList"] = traitementList;
-
-      fileTraitementList.writeAsStringSync(json.encode(traitementListMap));
-
-      return true;
-    } catch (e) {
-      print("exeption -- ${e}");
+    final files = <String, XFile?>{
+      for (final bloc in [
+        pTraceAvant_1_inputFieldBloc,
+        pTraceAvant_2_inputFieldBloc,
+        pTraceAvant_3_inputFieldBloc,
+        pTraceAvant_4_inputFieldBloc,
+        pTraceApres_1_InputFieldBloc,
+        pTraceApres_2_InputFieldBloc,
+        pTraceApres_3_InputFieldBloc,
+        pTraceApres_4_InputFieldBloc,
+        pPositionPlan_1_InputFieldBloc,
+        pPositionPlan_2_FieldBloc,
+      ])
+        bloc.name: bloc.value,
+    };
+    final ok = await OfflineQueue.enqueue(
+        QueueSource.blockage, Map<String, dynamic>.from(jsonMapContent), files);
+    if (ok) {
+      Tools.applyLocalUpdate(
+        demandeId: Tools.selectedDemande?.id ?? "",
+        etatId: Tools.BLOCAGE_INSTALLATION,
+      );
     }
-
-    return false;
+    return ok;
   }
 
 
@@ -452,6 +417,8 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
         return "000";
       }
     } on DioError catch (dioError) {
+      // Unreachable server: let the form fall back to the offline queue.
+      if (Tools.isServerUnreachable(dioError)) return Tools.networkErrorCode;
       print("[ERROR] DioError: ${dioError.response ?? dioError.message}");
       return "Erreur de connexion au serveur";
     } catch (e) {
@@ -579,14 +546,23 @@ class InterventionBlockageFormBLoc extends FormBloc<String, String> {
         } else {
           // writeToFileTraitementList(formDateValues);
 
-          emitFailure(failureResponse: checkCallWs);
+          if (checkCallWs == Tools.networkErrorCode) {
+            final bool savedOffline =
+                await writeToFileTraitementList(formDateValues);
+            emitFailure(
+                failureResponse: savedOffline
+                    ? "offlineSaved"
+                    : "Échec de l'enregistrement hors ligne");
+          } else {
+            emitFailure(failureResponse: checkCallWs);
+          }
         }
       } else {
         print('No internet :( Reason:');
         final bool savedOffline = await writeToFileTraitementList(formDateValues);
         emitFailure(
             failureResponse: savedOffline
-                ? "sameStep"
+                ? "offlineSaved"
                 : "Échec de l'enregistrement hors ligne");
         // emitSuccess();
       }
@@ -1019,14 +995,17 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
 
                       LoadingDialog.hide(context);
 
-                      if (state.failureResponse == "sameStep") {
+                      if (state.failureResponse == "sameStep" ||
+                          state.failureResponse == "offlineSaved") {
                         commentaireCuuntValueNotifer.value =
                             Tools.selectedDemande?.commentaires?.length ?? 0;
 
                         CoolAlert.show(
                           context: context,
                           type: CoolAlertType.success,
-                          text: "Enregistré avec succès",
+                          text: state.failureResponse == "offlineSaved"
+                            ? "Enregistré hors ligne : l'envoi se fera automatiquement dès le retour du réseau."
+                            : "Enregistré avec succès",
                           // autoCloseDuration: Duration(seconds: 2),
                           title: "Succès",
                         );

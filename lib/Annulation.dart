@@ -12,6 +12,7 @@ import 'package:flutter_form_bloc/flutter_form_bloc.dart';
 import 'package:flutter_social_share_plugin/flutter_social_share.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/offline/offline_queue.dart';
 import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ToolsExtra.dart';
 import 'package:telcabo/ui/InterventionHeaderInfoWidget.dart';
@@ -26,8 +27,6 @@ final GlobalKey<ScaffoldState> formStepperScaffoldKey =
 class AnnulationFormBloc extends FormBloc<String, String> {
 
   Directory dir = Directory("");
-  // Shared offline queue file, initialised in Tools.initFiles().
-  File get fileTraitementList => Tools.fileTraitementList;
 
   /* Form Fields */
 
@@ -123,6 +122,8 @@ class AnnulationFormBloc extends FormBloc<String, String> {
       }
 
     } on DioError catch (e) {
+      // Unreachable server: let the form fall back to the offline queue.
+      if (Tools.isServerUnreachable(e)) return Tools.networkErrorCode;
       print("**************DioError***********");
       print(e);
       // The request was made and the server responded with a status code
@@ -205,7 +206,16 @@ class AnnulationFormBloc extends FormBloc<String, String> {
         } else {
           // writeToFileTraitementList(formDateValues);
 
-          emitFailure(failureResponse: checkCallWs);
+          if (checkCallWs == Tools.networkErrorCode) {
+            final bool savedOffline =
+                await writeToFileTraitementList(formDateValues);
+            emitFailure(
+                failureResponse: savedOffline
+                    ? "offlineSaved"
+                    : "Échec de l'enregistrement hors ligne");
+          } else {
+            emitFailure(failureResponse: checkCallWs);
+          }
         }
       } else {
         print('No internet :( Reason:');
@@ -213,7 +223,7 @@ class AnnulationFormBloc extends FormBloc<String, String> {
         commentaireTextField.updateValue("");
         emitFailure(
             failureResponse: savedOffline
-                ? "sameStep"
+                ? "offlineSaved"
                 : "Échec de l'enregistrement hors ligne");
         // emitSuccess();
       }
@@ -233,44 +243,17 @@ class AnnulationFormBloc extends FormBloc<String, String> {
     print("Tools.currentStep ==> ${Tools.currentStep}");
   }
 
-  bool writeToFileTraitementList(Map jsonMapContent) {
-    jsonMapContent["data_source"] = "ANNULATION";
-    print("Writing to writeToFileTraitementList!");
-
-    // fileTraitementList.writeAsStringSync("");
-    // return true;
-    try {
-      String fileContent = fileTraitementList.readAsStringSync();
-      print("file content ==> ${fileContent}");
-
-      if (fileContent.isEmpty) {
-        print("empty file");
-
-        Map emptyMap = {"traitementList": []};
-
-        fileTraitementList.writeAsStringSync(json.encode(emptyMap));
-
-        fileContent = fileTraitementList.readAsStringSync();
-      }
-
-      Map traitementListMap = json.decode(fileContent);
-
-      print("file content decode ==> ${traitementListMap}");
-
-      List traitementList = traitementListMap["traitementList"];
-
-      traitementList.add(json.encode(jsonMapContent));
-
-      traitementListMap["traitementList"] = traitementList;
-
-      fileTraitementList.writeAsStringSync(json.encode(traitementListMap));
-
-      return true;
-    } catch (e) {
-      print("exeption -- " + e.toString());
+  /// Saves the submission in the offline queue and updates the list.
+  Future<bool> writeToFileTraitementList(Map jsonMapContent) async {
+    final ok = await OfflineQueue.enqueue(
+        QueueSource.annulation, Map<String, dynamic>.from(jsonMapContent), const {});
+    if (ok) {
+      Tools.applyLocalUpdate(
+        demandeId: Tools.selectedDemande?.id ?? "",
+        etatId: Tools.ANNULATION_CLIENT,
+      );
     }
-
-    return false;
+    return ok;
   }
 }
 
@@ -548,14 +531,17 @@ class _AnnulationFormState extends State<AnnulationForm>
 
                     LoadingDialog.hide(context);
 
-                    if (state.failureResponse == "sameStep") {
+                    if (state.failureResponse == "sameStep" ||
+                          state.failureResponse == "offlineSaved") {
                       commentaireCuuntValueNotifer.value =
                           Tools.selectedDemande?.commentaires?.length ?? 0;
 
                       CoolAlert.show(
                         context: context,
                         type: CoolAlertType.success,
-                        text: "Enregistré avec succès",
+                        text: state.failureResponse == "offlineSaved"
+                            ? "Enregistré hors ligne : l'envoi se fera automatiquement dès le retour du réseau."
+                            : "Enregistré avec succès",
                         // autoCloseDuration: Duration(seconds: 2),
                         title: "Succès",
                       );

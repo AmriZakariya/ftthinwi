@@ -7,7 +7,6 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:overlay_support/overlay_support.dart';
 import 'package:telcabo/Tools.dart';
-import 'package:telcabo/demo/demo_mode.dart';
 
 enum ConnectivityStatus { initial, connected, disconnected }
 
@@ -66,23 +65,8 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
     }
   }
 
-  Future<bool> _checkInternetAccess() async {
-    if (DemoMode.enabled) return true;
-    try {
-      // Make a request to a reliable server (e.g., Google) with a timeout of 5 seconds
-      final response = await http
-          .get(Uri.parse('https://www.google.com'))
-          .timeout(Duration(seconds: 5)); // Set a timeout of 5 seconds
-
-      return response.statusCode == 200; // If the request is successful, there is internet access
-    } on TimeoutException {
-      developer.log('Internet check timed out', name: 'ConnectivityCubit');
-      return false; // No internet access if the request times out
-    } catch (e) {
-      developer.log('Error checking internet access: $e', name: 'ConnectivityCubit');
-      return false; // No internet access if there's an error
-    }
-  }
+  /// Reachability of the backend itself (was a google.com probe).
+  Future<bool> _checkInternetAccess() => Tools.tryConnection();
 
   void _startPeriodicCheck() {
     // Check internet access every 10 seconds

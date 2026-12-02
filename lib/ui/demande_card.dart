@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/models/response_get_demandes.dart';
 import 'package:telcabo/ui/brand.dart';
+import 'package:telcabo/offline/offline_queue.dart';
 
 /// Modern job card used in the demandes list.
 ///
@@ -132,7 +133,21 @@ class _DemandeCardState extends State<DemandeCard> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      StatusChip(label: d.etatName, color: color),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          StatusChip(label: d.etatName, color: color),
+                          ValueListenableBuilder<Set<String>>(
+                            valueListenable: OfflineQueue.pendingDemandes,
+                            builder: (context, ids, _) => ids.contains(d.id)
+                                ? const StatusChip(
+                                    label: "Envoi en attente",
+                                    color: Color(0xFFD97706))
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 10),
                       _InfoLine(
                         icon: Icons.location_on_outlined,

@@ -76,7 +76,12 @@ class LoginFormBloc extends FormBloc<String, String> {
 
         emitSuccess();
       } else {
-        emitFailure(failureResponse: 'Identifiant ou mot de passe incorrect');
+        // Tell "server down" apart from "wrong password".
+        final reachable = await Tools.tryConnection();
+        emitFailure(
+            failureResponse: reachable
+                ? 'Identifiant ou mot de passe incorrect'
+                : 'Serveur injoignable. Vérifiez la connexion ou activez le mode démonstration.');
       }
     } catch (e) {
       print("exception login ${e}");
@@ -207,6 +212,10 @@ class LoginForm extends StatelessWidget {
                                   icon: const Icon(Icons.login_rounded),
                                   label: const Text("Se connecter"),
                                 ),
+                                const SizedBox(height: 16),
+                                const Divider(height: 1),
+                                const SizedBox(height: 6),
+                                _DemoModeSwitch(formBloc: loginFormBloc),
                               ],
                             ),
                           ),
@@ -220,6 +229,56 @@ class LoginForm extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+
+/// "Mode démonstration" switch: uses the built-in fake data instead of the
+/// server. The choice is saved between launches.
+class _DemoModeSwitch extends StatefulWidget {
+  const _DemoModeSwitch({required this.formBloc});
+
+  final LoginFormBloc formBloc;
+
+  @override
+  State<_DemoModeSwitch> createState() => _DemoModeSwitchState();
+}
+
+class _DemoModeSwitchState extends State<_DemoModeSwitch> {
+  bool _busy = false;
+
+  Future<void> _toggle(bool value) async {
+    setState(() => _busy = true);
+    await DemoMode.set(value);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    // Pre-fill the demo account, or clear it when going back to real data.
+    widget.formBloc.loginTextFieldBloc.updateInitialValue(value ? "admin" : "");
+    widget.formBloc.passwordTextFieldBloc.updateInitialValue(value ? "demo" : "");
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(value
+          ? "Mode démonstration activé : données fictives, aucun serveur requis"
+          : "Mode démonstration désactivé : connexion au serveur"),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: Icon(Icons.science_outlined,
+          color: DemoMode.enabled ? AppColors.accent : AppColors.muted),
+      title: const Text("Mode démonstration",
+          style: TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(
+        DemoMode.enabled
+            ? "Données fictives · comptes admin / technicien, mot de passe demo"
+            : "Désactivé : données du serveur",
+        style: const TextStyle(fontSize: 12.5),
+      ),
+      value: DemoMode.enabled,
+      onChanged: _busy ? null : _toggle,
     );
   }
 }

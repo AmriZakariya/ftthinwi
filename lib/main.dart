@@ -13,6 +13,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:telcabo/SplashPage.dart';
 import 'package:telcabo/Tools.dart';
 import 'package:telcabo/ui/brand.dart';
+import 'package:telcabo/demo/demo_mode.dart';
+import 'package:telcabo/offline/offline_queue.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_options.dart';
@@ -28,7 +30,9 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  Tools.initFiles();
+  await Tools.initFiles();
+  await DemoMode.load();
+  await OfflineQueue.init();
   await Tools.callWSGetEtats();
   await Tools.callWSGetFieldOptions();
   // NotificationPermissions.requestNotificationPermissions(

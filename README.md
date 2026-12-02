@@ -58,6 +58,8 @@ Drop `--dart-define=DEMO=true` to run against the real backend.
 
 ## Demo mode (no backend)
 
+**Switching demo mode:** the login screen has a **Mode démonstration** switch, in every build. It is saved between launches, and switching it reloads the reference data. `--dart-define=DEMO=true` only sets the default for a fresh install.
+
 Demo mode turns the app into a self-contained sales demo: it works **fully offline**, needs no backend, no GPS fix and no Google service. Nothing on screen reveals demo mode (no badge), so it can be shown to prospects as-is.
 
 ### How it works
@@ -241,12 +243,28 @@ Base URL: `Tools.baseUrl`. All POST bodies are `multipart/form-data`.
 
 ## Offline mode
 
-1. Before each submit, the app checks connectivity (`Tools.tryConnection`).
-2. When offline, the form payload is appended to `fileTraitementList.json`. Photos are stored as `localPath;;fileName`. The user sees *Enregistré avec succès*, or an explicit error if the write failed.
-3. When connectivity comes back (`ConnectivityCubit`), `Tools.readFileTraitementList()` replays the queue by `data_source` (INTERVENTION / BLOCkAGE / PLANIFICATION / ANNULATION) and keeps only the items that failed. A guard prevents concurrent replays.
-4. Reference data and the last order list are cached locally and used as fallback.
+All offline submissions go through one queue: `lib/offline/offline_queue.dart`, covered by `test/offline_queue_test.dart`.
 
----
+1. **When a form saves offline:**
+   - The backend can't be reached (`Tools.tryConnection` checks the backend itself, not google.com).
+   - Or the online submit fails with no answer, a timeout or a 5xx error (`Tools.networkErrorCode`). The input is queued instead of being lost.
+2. **Queue file:** `fileTraitementList.json` (format v2). Every read-modify-write runs under one lock, so a save made during a sync is never overwritten. Each item has a unique `client_ref`, sent to the backend so it can ignore duplicates.
+3. **Photos and signature** are copied into `offline_media/` in app storage. The picker writes to the cache, which Android may purge. The copies are deleted after a successful send.
+4. **Instant feedback:**
+   - The job's new state is shown in the list right away (`Tools.applyLocalUpdate`).
+   - The card shows "Envoi en attente".
+   - The header shows a badge with the pending count. It opens a sheet listing each item and its attempts or last error, with a "Synchroniser maintenant" button.
+5. **When the queue is sent:**
+   - at start-up;
+   - when the connection comes back (`ConnectivityCubit.shared`);
+   - manually from the sheet.
+
+   No GPS or address lookup is needed to sync. Items that fail stay queued and are flagged after 3 attempts. Once something is sent, the list is reloaded from the server.
+6. **Demo mode:** the queue is never sent while demo mode is on.
+7. **Legacy queues** (v1 `{"traitementList": [...]}`) are migrated automatically.
+8. **Reference data** (states, field options) and the last order list are cached locally and used as fallback.
+
+**Backend follow-up:** to fully prevent duplicates when a reply is lost, the backend should ignore a second submission with the same `client_ref`.
 
 ## Build & release
 
