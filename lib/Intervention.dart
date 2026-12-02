@@ -1233,6 +1233,7 @@ class _InterventionFormState extends State<InterventionForm>
                                   LoadingDialog.show(context);
                                   bool success = await Tools.callWSSendMail();
                                   LoadingDialog.hide(context);
+                                  if (!context.mounted) return; // screen closed while sending
 
                                   if (success) {
                                     CoolAlert.show(
@@ -1406,7 +1407,7 @@ class _InterventionFormState extends State<InterventionForm>
                     },
                     onSubmissionFailed: (context, state) {
                       print("FormBlocListener onSubmissionFailed ${state}");
-                      // LoadingDialog.hide(context);
+                      LoadingDialog.hide(context); // safe: only closes the loader if shown
                     },
                     child: Stack(
                       children: [

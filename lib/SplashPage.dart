@@ -33,12 +33,20 @@ class _SplashPageState extends State<SplashPage> {
     _loadWidget();
   }
 
-  _loadWidget() async {
-    var _duration = Duration(milliseconds: splashDelay);
-    return Timer(_duration, navigationPage);
+  Timer? _timer;
+
+  void _loadWidget() {
+    _timer = Timer(Duration(milliseconds: splashDelay), navigationPage);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   void navigationPage() {
+    if (!mounted) return;
     Navigator.pushReplacement(context,
         MaterialPageRoute(builder: (BuildContext context) => HomePage()));
     // Navigator.pushReplacement(context, MaterialPageRoute(builder: (BuildContext context) => HomePageFuturBuilder()));
@@ -94,29 +102,26 @@ class _SplashPageState extends State<SplashPage> {
   }
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({Key? key}) : super(key: key);
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late final Future<bool> _loggedIn = _checkLogin();
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<bool>(
-        future: _checkLogin(),
+        future: _loggedIn,
         builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {
-          print("snapshot ...");
-          switch (snapshot.connectionState) {
-            case ConnectionState.waiting:
-              return Center(child: const CircularProgressIndicator());
-            default:
-              if (snapshot.hasError) {
-                return Text('Error: ${snapshot.error}');
-              } else {
-                if (snapshot.data == true) {
-                  return DemandeList();
-                } else {
-                  return LoginForm();
-                }
-              }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
           }
+          if (snapshot.data == true) return DemandeList();
+          return LoginForm();
         });
   }
 

@@ -124,7 +124,7 @@ class _ScannerPageState extends State<ScannerPage> {
   @override
   void initState() {
     super.initState();
-    controller.start(); // Ensure the camera starts
+    // MobileScanner starts the camera itself; a second start() could throw.
   }
 
   @override
@@ -150,6 +150,16 @@ class _ScannerPageState extends State<ScannerPage> {
           MobileScanner(
             controller: controller,
             fit: BoxFit.cover,
+            errorBuilder: (context, error, child) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  "Caméra indisponible : vérifiez l'autorisation d'accès à la caméra.",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
             onDetect: (BarcodeCapture capture) async {
               if (!_isScanning) return; // Prevent multiple triggers
 
@@ -162,7 +172,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
                 if (scannedValue != null && context.mounted) {
                   await controller.stop();
-                  Navigator.of(context).pop(scannedValue);
+                  if (context.mounted) Navigator.of(context).pop(scannedValue);
                 }
               }
             },

@@ -35,6 +35,20 @@ Future<void> _main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kDebugMode) debugPrint = (String? message, {int? wrapWidth}) {};
 
+  // Never let an unexpected error kill the session: log it and continue.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint("Uncaught error: $error\n$stack");
+    return true;
+  };
+
+  // Low-RAM phones: the default image cache (100 MB / 1000 images) is too
+  // large; photos are already decoded at display size.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 100;
+
   // Only fast, local work before the first frame. Network calls, Firebase
   // and permissions used to run here and could block start-up for ~30 s on
   // a slow network.
@@ -67,9 +81,18 @@ Future<void> _main() async {
 /// Start-up work that must not delay the first screen. Camera and location
 /// permissions are now asked when first needed (photo, scan, GPS).
 Future<void> _initInBackground() async {
-  await Tools.ensureFirebase();
-  await OfflineQueue.init();
-  await Tools.refreshReferenceData();
+  // Each step is independent: one failure must not skip the others.
+  for (final step in <Future<void> Function()>[
+    Tools.ensureFirebase,
+    OfflineQueue.init,
+    Tools.refreshReferenceData,
+  ]) {
+    try {
+      await step();
+    } catch (e) {
+      debugPrint("Background init step failed: $e");
+    }
+  }
 }
 
 class MyApp extends StatefulWidget {
@@ -81,24 +104,20 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
 
 
+  /// FCM registration token (sent at login). getToken() throws offline
+  /// (SERVICE_NOT_AVAILABLE): keep going without it.
   void getDeviceToken() async {
-    await Tools.ensureFirebase();
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-    final FirebaseMessaging _messaging = FirebaseMessaging.instance;
-    String deviceToken = "" ;
-    await _messaging.getToken().then((value) {
-      print("Device Token ${value}");
-      deviceToken = value ?? "" ;
-    });
-
-    Tools.fcmToken = deviceToken;
-
-    Tools.deviceToken = deviceToken;
-    print("registerNotification "+ Tools.deviceToken );
-
+    if (DemoMode.enabled) return;
+    try {
+      await Tools.ensureFirebase();
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      final token = await FirebaseMessaging.instance.getToken();
+      Tools.deviceToken = token ?? "";
+      Tools.fcmToken = Tools.deviceToken;
+    } catch (e) {
+      debugPrint("FCM token unavailable: $e");
+    }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -176,6 +195,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void initState() {
+    super.initState();
     getDeviceToken();
     checkInternet();
 

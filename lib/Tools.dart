@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:telcabo/firebase_options.dart';
 import 'package:flutter/foundation.dart';
@@ -152,6 +153,17 @@ class Tools {
     return decodeWidth == null
         ? provider
         : ResizeImage(provider, width: decodeWidth, allowUpscaling: false);
+  }
+
+  /// Opens the dialer for a client (keeps the existing call-routing prefix).
+  /// Never throws: tablets without telephony just do nothing.
+  static Future<void> callClient(String? phone) async {
+    if (phone == null || phone.trim().isEmpty) return;
+    try {
+      await launchUrl(Uri(scheme: 'tel', path: '0665501780,${phone.trim()}'));
+    } catch (e) {
+      _logError("callClient failed", e);
+    }
   }
 
   /// Gets a human-readable language name.
@@ -352,6 +364,7 @@ class Tools {
   /// Write etats list to local file
   static void writeToFileEtatsList(Map<String, dynamic> jsonMapContent) {
     _log("writeToFileEtatsList");
+    _etatsCache = null;
     try {
       fileEtatsList.writeAsStringSync(json.encode(jsonMapContent));
     } catch (e, st) {
@@ -361,6 +374,9 @@ class Tools {
 
   static void writeToFileFieldOptions(List<dynamic> jsonContent) {
     _log("writeToFileFieldOptions");
+    _fieldOptionsCache = null;
+    _offreNames.clear();
+    _offreNamesLoaded = false;
     try {
       fileFieldOptions.writeAsStringSync(json.encode(jsonContent));
     } catch (e, st) {
@@ -368,11 +384,12 @@ class Tools {
     }
   }
 
-  /// Write demandes list to local file
-  static void writeToFileDemandeList(Map jsonMapContent) {
-    _log("writeToFileDemandeList");
+  /// Writes the demandes cache. Encoding runs in a background isolate and
+  /// the write is async (it used to block the UI on every offline save).
+  static Future<void> writeToFileDemandeList(Map jsonMapContent) async {
     try {
-      fileDemandesList.writeAsStringSync(json.encode(jsonMapContent));
+      final raw = await compute(_encodeJson, jsonMapContent);
+      if (fileDemandesList.path.isNotEmpty) await fileDemandesList.writeAsString(raw);
     } catch (e, st) {
       _logError("writeToFileDemandeList exception", e, st);
     }
@@ -493,21 +510,34 @@ class Tools {
   }
 
   /// Reads etats list from local file.
+  // Parsed once and kept in memory (forms and cards used to re-read and
+  // decode these files from disk on the UI thread, repeatedly).
+  static ResponseGetListEtats? _etatsCache;
+  static ResponseGetFieldOptions? _fieldOptionsCache;
+
   static ResponseGetListEtats readfileEtatsList() {
-    return _readFile<ResponseGetListEtats>(
+    final cached = _etatsCache;
+    if (cached != null) return cached;
+    final read = _readFile<ResponseGetListEtats>(
       fileEtatsList,
       (data) => ResponseGetListEtats.fromJson(data),
       ResponseGetListEtats(
           etats: []), // Default value if file is empty or fails
     );
+    if ((read.etats ?? []).isNotEmpty) _etatsCache = read;
+    return read;
   }
 
   static ResponseGetFieldOptions readfileFieldOptions() {
-    return _readFile<ResponseGetFieldOptions>(
+    final cached = _fieldOptionsCache;
+    if (cached != null) return cached;
+    final read = _readFile<ResponseGetFieldOptions>(
       fileFieldOptions,
       (data) => ResponseGetFieldOptions.fromJson(data as List<dynamic>),
       ResponseGetFieldOptions(fieldOptions: []),
     );
+    if (read.fieldOptions.isNotEmpty) _fieldOptionsCache = read;
+    return read;
   }
 
   /// Reads demandes list from local file.
@@ -860,14 +890,22 @@ class Tools {
       } catch (_) {}
     }
     _offreNames.clear();
+    _offreNamesLoaded = false;
+    _etatsCache = null;
+    _fieldOptionsCache = null;
     demandesListSaved = null;
     selectedDemande = null;
   }
 
   static final Map<String, String> _offreNames = {};
+  static bool _offreNamesLoaded = false;
+
+  /// Called from every card build: the lookup table is built at most once
+  /// (it used to re-read the options file per card while it was empty).
   static String offreName(String? id) {
     if (id == null || id.isEmpty) return "";
-    if (_offreNames.isEmpty) {
+    if (!_offreNamesLoaded) {
+      _offreNamesLoaded = true;
       for (final g in readfileFieldOptions().fieldOptions) {
         if (g.key == 'offre') {
           for (final o in g.options) {
@@ -993,3 +1031,5 @@ Widget buildConnectivityStatus(ConnectivityStatus state, BuildContext context) {
 /// Top-level so it can run in a background isolate (compute).
 ResponseGetDemandesList _parseDemandes(String raw) =>
     ResponseGetDemandesList.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+
+String _encodeJson(Map value) => jsonEncode(value);

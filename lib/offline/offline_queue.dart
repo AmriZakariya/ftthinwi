@@ -137,9 +137,17 @@ class OfflineQueue {
   static Future<List<QueueItem>> _read() async {
     final f = await _file();
     if (!f.existsSync()) return [];
-    final content = f.readAsStringSync();
+    final content = await f.readAsString();
     if (content.trim().isEmpty) return [];
-    final decoded = json.decode(content);
+    final dynamic decoded;
+    try {
+      decoded = json.decode(content);
+    } catch (e) {
+      // Keep the damaged file for support, start a fresh queue.
+      debugPrint("[OfflineQueue] corrupted queue file: $e");
+      await f.rename("${f.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}");
+      return [];
+    }
     if (decoded is Map && decoded["items"] is List) {
       return (decoded["items"] as List)
           .map((e) => QueueItem.fromJson(Map<String, dynamic>.from(e)))
@@ -163,11 +171,11 @@ class OfflineQueue {
   static Future<void> _write(List<QueueItem> items) async {
     final f = await _file();
     final tmp = File("${f.path}.tmp");
-    tmp.writeAsStringSync(json.encode({
+    await tmp.writeAsString(json.encode({
       "version": 2,
       "items": items.map((e) => e.toJson()).toList(),
     }));
-    tmp.renameSync(f.path); // atomic replace
+    await tmp.rename(f.path); // atomic replace
     _publish(items);
   }
 
@@ -199,10 +207,10 @@ class OfflineQueue {
         final x = entry.value;
         if (x == null) continue;
         final src = File(x.path);
-        if (!src.existsSync()) continue;
+        if (!await src.exists()) continue;
         final ext = x.path.contains('.') ? x.path.split('.').last : 'jpg';
         final target = File("${media.path}/${id}_${entry.key}.$ext");
-        src.copySync(target.path);
+        await src.copy(target.path); // async: up to 15 photos
         clean[entry.key] = "${target.path};;${x.name}";
       }
       clean["client_ref"] = id;

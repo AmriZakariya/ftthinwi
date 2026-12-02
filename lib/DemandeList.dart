@@ -249,8 +249,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
                                         navigator.push(MaterialPageRoute(
                                             builder: (_) => AnnulationForm()));
                                       },
-                                      onCall: () => launch(
-                                          "tel://0665501780,${demande.telMobile}"),
+                                      onCall: () => Tools.callClient(demande.telMobile),
                                       adminSection: Tools.roleId == "1"
                                           ? AdminUserAffectation(
                                               demande: demande,
@@ -312,6 +311,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
 
     // Subscriptions are cancelled in dispose(): they used to stack up on
     // every login and call setState on a disposed screen.
+    if (!mounted) return;
     _onMessageSub = FirebaseMessaging.onMessage.listen((message) async {
       await _reloadFromServer();
       final title = message.notification?.title;
@@ -335,6 +335,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) await _reloadFromServer();
 
+    if (!mounted) return;
     _onMessageOpenedSub =
         FirebaseMessaging.onMessageOpenedApp.listen((_) => _reloadFromServer());
   }

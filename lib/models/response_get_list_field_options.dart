@@ -29,9 +29,9 @@ class FieldOptionGroup {
 
   factory FieldOptionGroup.fromJson(Map<String, dynamic> json) {
     return FieldOptionGroup(
-      key: json['key'] as String,
-      label: json['label'] as String,
-      options: (json['options'] as List<dynamic>)
+      key: json['key']?.toString() ?? '',
+      label: json['label']?.toString() ?? '',
+      options: ((json['options'] as List<dynamic>?) ?? const [])
           .map((option) => FieldOption.fromJson(option as Map<String, dynamic>))
           .toList(),
     );

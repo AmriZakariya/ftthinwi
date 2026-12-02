@@ -10,7 +10,8 @@ import 'package:telcabo/Tools.dart';
 
 enum ConnectivityStatus { initial, connected, disconnected }
 
-class ConnectivityCubit extends Cubit<ConnectivityStatus> {
+class ConnectivityCubit extends Cubit<ConnectivityStatus>
+    with WidgetsBindingObserver {
   final Connectivity _connectivity = Connectivity();
   StreamSubscription? _connectivitySubscription;
   Timer? _periodicCheckTimer;
@@ -21,6 +22,7 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
   static final ConnectivityCubit shared = ConnectivityCubit._();
 
   ConnectivityCubit._() : super(ConnectivityStatus.initial) {
+    WidgetsBinding.instance.addObserver(this);
     developer.log('ConnectivityCubit initialized', name: 'ConnectivityCubit');
     _init();
     _startPeriodicCheck();
@@ -67,6 +69,21 @@ class ConnectivityCubit extends Cubit<ConnectivityStatus> {
 
   /// Reachability of the backend itself (was a google.com probe).
   Future<bool> _checkInternetAccess() => Tools.tryConnection();
+
+  /// Pause the 30 s probe in the background (battery/data on low-end
+  /// phones); check right away when the app comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.paused) {
+      _periodicCheckTimer?.cancel();
+      _periodicCheckTimer = null;
+    } else if (lifecycle == AppLifecycleState.resumed &&
+        _periodicCheckTimer == null) {
+      _checkInternetAccess().then((ok) => _safeEmit(
+          ok ? ConnectivityStatus.connected : ConnectivityStatus.disconnected));
+      _startPeriodicCheck();
+    }
+  }
 
   void _startPeriodicCheck() {
     // Check internet access every 10 seconds

@@ -743,6 +743,12 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
       ValueNotifier(Tools.selectedDemande?.commentaires?.length ?? 0);
 
   late Animation<double> _animation;
+  @override
+  void dispose() {
+    _animationController.dispose(); // was never released
+    super.dispose();
+  }
+
   late AnimationController _animationController;
 
   @override
@@ -865,6 +871,7 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
                                   LoadingDialog.show(context);
                                   bool success = await Tools.callWSSendMail();
                                   LoadingDialog.hide(context);
+                                  if (!context.mounted) return; // screen closed while sending
 
                                   if (success) {
                                     CoolAlert.show(
@@ -1019,7 +1026,7 @@ class _InterventionBlockageFormState extends State<InterventionBlockageForm>
                     },
                     onSubmissionFailed: (context, state) {
                       print("FormBlocListener onSubmissionFailed ${state}");
-                      // LoadingDialog.hide(context);
+                      LoadingDialog.hide(context); // safe: only closes the loader if shown
                     },
                     child: Stack(
                       children: [

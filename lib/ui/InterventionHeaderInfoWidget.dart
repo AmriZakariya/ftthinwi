@@ -72,8 +72,7 @@ class InterventionHeaderInfoClientWidget extends StatelessWidget {
                     // Phone Number (Tél Mobile)
                     GestureDetector(
                       onTap: () {
-                        launch(
-                            "tel://0665501780,${demande?.telMobile ?? ""}"); // Launch phone dialer
+                        Tools.callClient(demande?.telMobile);
                       },
                       child: InfoItemWidget(
                         icon: const FaIcon(FontAwesomeIcons.phone, size: 18),
@@ -95,8 +94,7 @@ class InterventionHeaderInfoClientWidget extends StatelessWidget {
                     // Line Number (Numéro de ligne)
                     GestureDetector(
                       onTap: () {
-                        launch(
-                            "tel://0665501780,${demande?.telMobile ?? ""}"); // Launch phone dialer
+                        Tools.callClient(demande?.telMobile);
                       },
                       child: InfoItemWidget(
                         icon: const FaIcon(FontAwesomeIcons.phoneVolume,
@@ -1087,7 +1085,14 @@ class FullScreenImageWidget extends StatelessWidget {
         title: Text(title),
       ),
       body: PhotoView(
-        imageProvider: Tools.demandeImageProvider(imagePath),
+        // Decoded at about screen size: older full-resolution uploads could
+        // take ~50 MB decoded and crash 1 GB phones.
+        imageProvider: Tools.demandeImageProvider(imagePath,
+            decodeWidth: (MediaQuery.of(context).size.width *
+                    MediaQuery.of(context).devicePixelRatio *
+                    1.5)
+                .clamp(720, 2048)
+                .round()),
       ),
       // Image.network(
       // imagePath,

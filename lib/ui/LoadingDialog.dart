@@ -3,14 +3,30 @@ import 'package:flutter/material.dart';
 import 'package:telcabo/ui/brand.dart';
 
 class LoadingDialog extends StatelessWidget {
-  static void show(BuildContext context, {Key? key}) => showDialog<void>(
-    context: context,
-    useRootNavigator: false,
-    barrierDismissible: false,
-    builder: (_) => LoadingDialog(key: key),
-  ).then((_) => FocusScope.of(context).requestFocus(FocusNode()));
+  static Route<void>? _route;
 
-  static void hide(BuildContext context) => Navigator.pop(context);
+  /// Shows the blocking loader (at most one at a time).
+  static void show(BuildContext context, {Key? key}) {
+    if (_route != null) return;
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => LoadingDialog(key: key),
+    );
+    _route = route;
+    Navigator.of(context).push(route).then((_) {
+      if (identical(_route, route)) _route = null;
+    });
+  }
+
+  /// Hides the loader if it is shown; never pops another route.
+  static void hide(BuildContext context) {
+    final route = _route;
+    _route = null;
+    if (route != null && route.isActive) {
+      route.navigator?.removeRoute(route);
+    }
+  }
 
   const LoadingDialog({Key? key}) : super(key: key);
 

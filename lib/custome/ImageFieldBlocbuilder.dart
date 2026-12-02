@@ -69,8 +69,17 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
                             widget.fileFieldBloc.updateValue(
                                 XFile(imageResult.path));
                           }
+                        } catch (e) {
+                          // No camera, permission denied, compression error…
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      "Impossible de récupérer la photo. Vérifiez l'accès à la caméra et réessayez.")),
+                            );
+                          }
                         } finally {
-                          setState(() => isLoading = false);
+                          if (mounted) setState(() => isLoading = false);
                         }
                       }
                     }

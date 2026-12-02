@@ -273,6 +273,36 @@ These times include ~1 s of measuring overhead.
   - Build one APK per CPU type with `flutter build apk --release --split-per-abi`. Use `app-arm64-v8a-release.apk` for current phones and `armeabi-v7a` for old 32-bit ones.
 - Firebase is initialised once, shared by every caller (`Tools.ensureFirebase`).
 
+## Stability & low-memory devices (2026-12)
+
+- **Crashes:**
+  - The loading dialog only ever closes itself; it used to pop whatever route was on top, including the form page.
+  - A corrupted offline-queue file is set aside (`.corrupt-…`) instead of breaking offline saving.
+  - Camera, picker, scanner and dialer errors are caught and shown as messages.
+  - Job and option JSON tolerate unexpected types.
+  - `mounted` checks after every wait.
+  - Global `FlutterError`/`PlatformDispatcher` handlers log errors instead of ending the session.
+  - The FCM token request is guarded when offline.
+  - The QR scanner no longer starts the camera twice.
+- **ANR:**
+  - Reference data is parsed once and kept in memory.
+  - The offer-name table is built once (it used to re-read a file on every card build).
+  - List cache writes are encoded in an isolate and written asynchronously.
+  - Offline photos are copied asynchronously.
+- **Memory:**
+  - The image cache is capped at 50 MB / 100 images.
+  - The full-screen photo is decoded at about screen size (max 2048 px).
+  - Animation controllers are disposed.
+  - The login check runs once.
+  - The splash timer is cancelled.
+  - The connectivity probe pauses while the app is in the background.
+- **Android:**
+  - Unused permissions removed: contacts, overlay, GServices, a non-existent storage permission, and phone calls (the dialer needs none).
+  - Legacy storage permissions are limited to Android ≤ 12.
+  - The camera is no longer a required hardware feature, so the app installs on devices without autofocus.
+  - Release builds are already shrunk by R8 (Flutter's default).
+- **Still open:** if Android kills the app while the camera is open (common on 1 GB phones), the half-filled report is lost. Fixing that needs a form-draft feature. Release builds are still signed with the debug key.
+
 ## Offline mode
 
 All offline submissions go through one queue: `lib/offline/offline_queue.dart`, covered by `test/offline_queue_test.dart`.
