@@ -30,7 +30,7 @@
 
 
     <application
-        android:label="ftthinwi"
+        android:label="Raccordement App"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

@@ -14,6 +14,7 @@ import 'package:flutter_social_share_plugin/flutter_social_share.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ToolsExtra.dart';
 import 'package:telcabo/ui/InterventionHeaderInfoWidget.dart';
 import 'package:telcabo/ui/LoadingDialog.dart';
@@ -361,11 +362,7 @@ class _AnnulationFormState extends State<AnnulationForm>
         builder: (context) {
           return Theme(
             data: Theme.of(context).copyWith(
-              inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
+              inputDecorationTheme: AppTheme.inputDecoration,
             ),
             child: Scaffold(
               key: formStepperScaffoldKey,
@@ -695,7 +692,7 @@ class _AnnulationFormState extends State<AnnulationForm>
             height: 20,
           ),
           Divider(
-            color: Colors.black,
+          color: AppColors.border,
             height: 2,
           ),
           SizedBox(
@@ -727,7 +724,7 @@ class _AnnulationFormState extends State<AnnulationForm>
           height: 10,
         ),
         Divider(
-          color: Colors.black,
+          color: AppColors.border,
           height: 2,
         ),
         SizedBox(

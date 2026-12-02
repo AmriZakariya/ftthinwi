@@ -12,6 +12,7 @@ import 'package:horizontal_card_pager/card_item.dart';
 import 'package:horizontal_card_pager/horizontal_card_pager.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
 import 'package:timelines_plus/timelines_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -23,7 +24,8 @@ class InterventionHeaderInfoClientWidget extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black), // Add border to the container
+        color: Colors.white,
+        border: Border.all(color: AppColors.border), // Add border to the container
         borderRadius: BorderRadius.circular(20), // Round the corners
       ),
       child: Center(
@@ -37,12 +39,15 @@ class InterventionHeaderInfoClientWidget extends StatelessWidget {
                 // Define behavior when the profile button is clicked
               },
               style: ElevatedButton.styleFrom(
-                shape: const CircleBorder(), // Make the button circular
-                padding: const EdgeInsets.all(10),
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(12),
+                elevation: 0,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                foregroundColor: AppColors.primary,
               ),
               child: const Icon(
                 Icons.person,
-                size: 40, // Large profile icon
+                size: 28,
               ),
             ),
             const SizedBox(height: 12),
@@ -64,7 +69,7 @@ class InterventionHeaderInfoClientWidget extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Divider(color: Colors.black, height: 2),
+                    const Divider(color: AppColors.border, height: 2),
                     const SizedBox(height: 15),
 
                     // Phone Number (Tél Mobile)
@@ -161,7 +166,8 @@ class InterventionHeaderInfoProjectWidget extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black), // Add border to the container
+        color: Colors.white,
+        border: Border.all(color: AppColors.border), // Add border to the container
         borderRadius: BorderRadius.circular(20), // Round the corners
       ),
       child: Center(
@@ -175,12 +181,15 @@ class InterventionHeaderInfoProjectWidget extends StatelessWidget {
                 // Define behavior when the profile button is clicked
               },
               style: ElevatedButton.styleFrom(
-                shape: const CircleBorder(), // Make the button circular
-                padding: const EdgeInsets.all(10),
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(12),
+                elevation: 0,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                foregroundColor: AppColors.primary,
               ),
               child: const Icon(
                 Icons.list,
-                size: 40, // Large profile icon
+                size: 28,
               ),
             ),
             const SizedBox(height: 12),
@@ -209,7 +218,7 @@ class InterventionHeaderInfoProjectWidget extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Divider(color: Colors.black, height: 2),
+                    const Divider(color: AppColors.border, height: 2),
                     const SizedBox(height: 15),
 
                     // Fournisseur
@@ -290,7 +299,8 @@ class InterventionInformationWidget extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20.0),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black),
+        color: Colors.white,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Center(
@@ -301,11 +311,14 @@ class InterventionInformationWidget extends StatelessWidget {
               onPressed: () async {},
               style: ElevatedButton.styleFrom(
                 shape: const CircleBorder(),
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(12),
+                elevation: 0,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                foregroundColor: AppColors.primary,
               ),
               child: const Icon(
                 Icons.info,
-                size: 40,
+                size: 28,
               ),
             ),
             const SizedBox(height: 12),
@@ -325,7 +338,7 @@ class InterventionInformationWidget extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Divider(color: Colors.black, height: 2),
+                    const Divider(color: AppColors.border, height: 2),
                     const SizedBox(height: 15),
 
                     InfoItemWidget(
@@ -434,8 +447,9 @@ class InterventionHeaderImagesWidget extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(left: 20.0, right: 20.0),
       decoration: BoxDecoration(
+          color: Colors.white,
           border: Border.all(
-            color: Colors.black,
+            color: AppColors.border,
           ),
           borderRadius: BorderRadius.circular(
               20) // use instead of BorderRadius.all(Radius.circular(20))
@@ -456,12 +470,15 @@ class InterventionHeaderImagesWidget extends StatelessWidget {
               onPressed: () async {},
               style: ElevatedButton.styleFrom(
                 // primary: Tools.colorPrimary,
-                shape: CircleBorder(),
-                padding: EdgeInsets.all(10),
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(12),
+                elevation: 0,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                foregroundColor: AppColors.primary,
               ),
               child: const Icon(
                 Icons.image_sharp,
-                size: 40,
+                size: 28,
               ),
             ),
             SizedBox(
@@ -957,8 +974,9 @@ class HeaderCommentaireWidget extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(left: 20.0, right: 20.0),
       decoration: BoxDecoration(
+          color: Colors.white,
           border: Border.all(
-            color: Colors.black,
+            color: AppColors.border,
           ),
           borderRadius: BorderRadius.circular(
               20) // use instead of BorderRadius.all(Radius.circular(20))
@@ -979,12 +997,15 @@ class HeaderCommentaireWidget extends StatelessWidget {
               onPressed: () async {},
               style: ElevatedButton.styleFrom(
                 // primary: Tools.colorPrimary,
-                shape: CircleBorder(),
-                padding: EdgeInsets.all(10),
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(12),
+                elevation: 0,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                foregroundColor: AppColors.primary,
               ),
               child: const Icon(
                 Icons.comment,
-                size: 40,
+                size: 28,
               ),
             ),
             SizedBox(
@@ -1003,7 +1024,7 @@ class HeaderCommentaireWidget extends StatelessWidget {
             child: Column(
               children: [
                 Divider(
-                  color: Colors.black,
+          color: AppColors.border,
                   height: 2,
                 ),
                 SizedBox(

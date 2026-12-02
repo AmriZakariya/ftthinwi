@@ -16,6 +16,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:overlay_support/overlay_support.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ToolsExtra.dart';
 import 'package:telcabo/custome/connectivity_check.dart';
 import 'package:telcabo/ui/InterventionHeaderInfoWidget.dart';
@@ -362,11 +363,7 @@ class _PlanificationFormState extends State<PlanificationForm>
         builder: (context) {
           return Theme(
             data: Theme.of(context).copyWith(
-              inputDecorationTheme: InputDecorationTheme(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
+              inputDecorationTheme: AppTheme.inputDecoration,
             ),
             child: MultiBlocListener(
               listeners: [
@@ -733,7 +730,7 @@ class _PlanificationFormState extends State<PlanificationForm>
             height: 20,
           ),
           Divider(
-            color: Colors.black,
+          color: AppColors.border,
             height: 2,
           ),
           SizedBox(
@@ -778,7 +775,7 @@ class _PlanificationFormState extends State<PlanificationForm>
           height: 10,
         ),
         Divider(
-          color: Colors.black,
+          color: AppColors.border,
           height: 2,
         ),
         SizedBox(

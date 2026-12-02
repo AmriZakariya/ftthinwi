@@ -12,7 +12,7 @@ import 'package:overlay_support/overlay_support.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:telcabo/SplashPage.dart';
 import 'package:telcabo/Tools.dart';
-import 'package:telcabo/demo/demo_mode.dart';
+import 'package:telcabo/ui/brand.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_options.dart';
@@ -148,14 +148,7 @@ class _MyAppState extends State<MyApp> {
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           debugShowCheckedModeBanner: false,
-          builder: (context, child) => DemoMode.enabled
-              ? Banner(
-                  message: "DÉMO",
-                  location: BannerLocation.topEnd,
-                  color: Colors.orange.shade800,
-                  child: child ?? const SizedBox.shrink(),
-                )
-              : child ?? const SizedBox.shrink(),
+          title: AppBrand.name,
           // theme: ThemeData.dark().copyWith(
             // appBarTheme:AppBarTheme(
             //   backgroundColor: Color(0xff0a0e21),
@@ -165,18 +158,7 @@ class _MyAppState extends State<MyApp> {
             // primaryColor: Tools.colorPrimary
           // ),
           // home: HomePage()
-          theme: ThemeData(
-            // fontFamily: 'Roboto',
-            colorScheme: ColorScheme.light().copyWith(primary: Tools.colorPrimary),
-            // textTheme: TextTheme(labelMedium: TextStyle(
-            //   fontSize: 30
-            // )),
-
-              appBarTheme:AppBarTheme(
-            //   backgroundColor: Color(0xff0a0e21),
-            //
-            ),
-          ),
+          theme: AppTheme.light(),
           // home: WizardForm(),
           // home: InterventionFormStep1(),
           // home: TestWatermark(),

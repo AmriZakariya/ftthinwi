@@ -1,10 +1,11 @@
-# Telcabo FTTH — Field Technician App
+# Raccordement App — FTTH Field Technician App
 
 Flutter mobile app for **FTTH (fibre-to-the-home) installation crews**. Technicians receive their installation orders ("demandes"), schedule appointments, fill in the installation report with mandatory site photos and the customer's signature, and report blockages or cancellations — online or offline. Supervisors additionally re-assign orders between technicians.
 
 | | |
 |---|---|
-| Package / app id | `telcabo` / `com.castlit.telcabo.mobileapp` |
+| Product name | **Raccordement App** (white-label, see [Branding](#branding--white-label)) |
+| Package / app id | `telcabo` / `com.castlit.telcabo.mobileapp` (internal, not visible to users) |
 | Version | 1.0.6+6 |
 | Platforms | Android (primary), iOS |
 | Backend | PHP REST API — `https://ftthinwi.castlit.com` (`Tools.baseUrl`) |
@@ -57,7 +58,7 @@ Drop `--dart-define=DEMO=true` to run against the real backend.
 
 ## Demo mode (no backend)
 
-Demo mode turns the app into a self-contained sales demo: it works **fully offline**, needs no backend, no GPS fix and no Google service, and shows a "DÉMO" ribbon in the corner.
+Demo mode turns the app into a self-contained sales demo: it works **fully offline**, needs no backend, no GPS fix and no Google service. Nothing on screen reveals demo mode (no badge), so it can be shown to prospects as-is.
 
 ### How it works
 
@@ -77,7 +78,7 @@ Password for all accounts: **`demo`**. The login screen is pre-filled with the s
 
 | Login | Name | Role | Sees |
 |---|---|---|---|
-| `admin` | Superviseur Démo | Supervisor (`role_id=1`) | All 26 demandes + the *Affecter un utilisateur* dropdown |
+| `admin` | Superviseur Démo | Supervisor (`role_id=1`) | All 26 demandes + the *Technicien affecté* dropdown |
 | `technicien` | Karim Alaoui | Technician | Own demandes only (13) |
 | `technicien2` | Sara Idrissi | Technician | Own demandes only (7) |
 | `technicien3` | Omar Tazi | Technician | Own demandes only (4) |
@@ -264,9 +265,36 @@ flutter build ipa
 - **Signing:** `android/app/build.gradle` still signs release with the **debug key** (TODO). Add a release keystore and `key.properties` before publishing.
 - **Version:** bump `version:` in `pubspec.yaml`. `versionCode`/`versionName` in `build.gradle` are hard-coded and should be switched to `flutter.versionCode` / `flutter.versionName`.
 - **App icon:** `flutter pub run flutter_launcher_icons`.
-- **Rebranding for a new client:** change `Tools.baseUrl`, the colours (`Tools.colorPrimary/Secondary`), `assets/logo.png` / `assets/icon.png`, the app id/namespace in `android/app/build.gradle`, the iOS bundle id, the Firebase project (`flutterfire configure`) and the hard-coded call-routing number in `InterventionHeaderInfoWidget.dart` / `DemandeList.dart` (`tel://0665501780,…`).
+- **Rebranding for a new client:** see [Branding](#branding--white-label); also `Tools.baseUrl`, the app id/namespace in `android/app/build.gradle`, the iOS bundle id, the Firebase project (`flutterfire configure`) and the hard-coded call-routing number in `InterventionHeaderInfoWidget.dart` / `DemandeList.dart` (`tel://0665501780,…`).
 
 ---
+
+## Branding / white-label
+
+The app is sold under the generic name **Raccordement App**. Everything client-facing comes from a few places:
+
+| What | Where |
+|---|---|
+| Product name, tagline, colours, theme, logo widget | `lib/ui/brand.dart` (`AppBrand`, `AppColors`, `AppTheme`, `BrandLogo`) |
+| Status colours | `Tools.getColorByEtatId` |
+| Launcher icon | `assets/icon.png`, then run `dart run flutter_launcher_icons` |
+| Android app label / startup colour | `android/app/src/main/AndroidManifest.xml` (`android:label`), `res/values/colors.xml` |
+| iOS display name | `ios/Runner/Info.plist` (`CFBundleDisplayName`) |
+
+### UI (2026-12 visual refresh)
+- Material 3 theme with one palette, and rounded, filled form fields shared by every screen.
+- Gradient splash and login with a card-style form.
+- Job cards (`lib/ui/demande_card.dart`): status chip, client initials, address, appointment date (late ones in red), offer, main actions, and an expandable section with details, assignment, Planifier and Annuler.
+- Side menu with a coloured dot and a counter per state.
+- Dashboard sheet with KPIs and a per-state chart.
+- Modern search panel, "Ajouter" photo slots, and a bottom-sheet photo picker.
+
+## Demo guide (French)
+
+`docs/demo/` contains the sales demo material:
+- `Guide_Demo_Raccordement_App.pdf` / `.docx`: 14-page illustrated guide covering every feature, demo accounts, state lifecycle and a 5-minute demo script.
+- `captures/`: 43 full-resolution screenshots (1080×2400), taken from the demo build.
+- `generateur/`: `contenu.js` (text) + `generer.js`. To regenerate after UI changes, retake the screenshots, make 540-px JPG copies in `build/doc_img/` (plus `logo.png`), then run `node docs/demo/generateur/generer.js build/doc_img build/doc_out` (needs the `docx` npm package) and print the HTML to PDF with Chrome.
 
 ## Security notes
 
@@ -318,7 +346,7 @@ High-severity bugs were fixed in this pass (see the maintenance log). The items 
   - `font_awesome_flutter` 11, `geolocator` 13 (`uuid` override for `form_bloc`)
   - `flutter_form_bloc` vendored and patched
   - `googleapis_auth` removed
-- **Demo mode:** `--dart-define=DEMO=true`, fake backend, 26-demande dataset, placeholder photos, DÉMO ribbon.
+- **Demo mode:** `--dart-define=DEMO=true`, fake backend, 26-demande dataset, placeholder photos.
 - **Fixes:**
   - Offline queue never reached: geocoding failure no longer aborts the submit. Planification/Annulation now write to the real queue file. Write failures are reported.
   - Crash when re-submitting an order whose photos are already on the server (`MultipartFile.fromFileSync("")`).

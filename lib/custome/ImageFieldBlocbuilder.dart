@@ -7,6 +7,7 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
 
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
@@ -88,41 +89,50 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
   }
 
   Future<void> _showDialog() async {
-    await showDialog(
+    imageSrc = "none";
+    await showModalBottomSheet(
       context: context,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (BuildContext context) {
-        return AlertDialog(
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              ElevatedButton.icon(
-                onPressed: () {
-                  imageSrc = "camera";
-                  Navigator.of(context).pop();
-                },
-                icon: const Icon(Icons.camera_alt),
-                label: const Text('Caméra'),
-              ),
-              ElevatedButton.icon(
-                onPressed: () {
-                  imageSrc = "gallery";
-                  Navigator.of(context).pop();
-                },
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('Galerie'),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            ElevatedButton.icon(
-              onPressed: () {
-                imageSrc = "none";
-                Navigator.of(context).pop();
-              },
-              icon: const Icon(Icons.cancel),
-              label: const Text('Annuler'),
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Text(widget.labelText.replaceAll(":", "").trim(),
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700)),
+                ),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  leading: const Icon(Icons.photo_camera_outlined,
+                      color: AppColors.primary),
+                  title: const Text('Prendre une photo'),
+                  onTap: () {
+                    imageSrc = "camera";
+                    Navigator.of(context).pop();
+                  },
+                ),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  leading: const Icon(Icons.photo_library_outlined,
+                      color: AppColors.primary),
+                  title: const Text('Choisir dans la galerie'),
+                  onTap: () {
+                    imageSrc = "gallery";
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -201,7 +211,33 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
   }
 
 
+  Widget _addPhotoTile() {
+    return Container(
+      width: 90,
+      height: 90,
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+      ),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add_a_photo_outlined, color: AppColors.primary, size: 28),
+          SizedBox(height: 4),
+          Text("Ajouter",
+              style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPlaceholder() {
+    final url = getImagePickerExistImageUrl();
+    if (url.endsWith("/")) return _addPhotoTile(); // no photo on server yet
     return Image(
       image: Tools.demandeImageProvider(getImagePickerExistImageUrl()),
       width: 90,
@@ -210,9 +246,7 @@ class _ImageFieldBlocBuilderState extends State<ImageFieldBlocBuilder> {
       loadingBuilder: (context, child, progress) => progress == null
           ? child
           : const Center(child: CircularProgressIndicator()),
-      errorBuilder: (context, error, stackTrace) => const Center(
-        child: Icon(Icons.image_not_supported_outlined, size: 40),
-      ),
+      errorBuilder: (context, error, stackTrace) => _addPhotoTile(),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
 import 'package:telcabo/ui/InterventionHeaderInfoWidget.dart';
 
 class DetailIntervention extends StatefulWidget {
@@ -38,7 +39,7 @@ class _DetailInterventionState extends State<DetailIntervention> {
                   height: 20,
                 ),
                 Divider(
-                  color: Colors.black,
+          color: AppColors.border,
                   height: 2,
                 ),
                 SizedBox(

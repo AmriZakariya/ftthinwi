@@ -24,6 +24,7 @@ import 'package:telcabo/models/response_get_liste_etats.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:telcabo/demo/demo_backend.dart';
 import 'package:telcabo/demo/demo_mode.dart';
+import 'package:telcabo/ui/brand.dart';
 import 'custome/response_get_list_users.dart';
 
 /// Utility class for network calls, file handling, and data caching.
@@ -79,9 +80,9 @@ class Tools {
 
   // Language and colors
   static String languageCode = "ar";
-  static final Color colorPrimary = const Color(0xff913776);
-  static final Color colorSecondary = const Color(0xff5d234c);
-  static final Color colorBackground = const Color(0xfff3f1ef);
+  static final Color colorPrimary = AppColors.primary;
+  static final Color colorSecondary = AppColors.primaryDark;
+  static final Color colorBackground = AppColors.background;
 
   // Local files
   static File filePannesList = File("");
@@ -946,36 +947,50 @@ class Tools {
 
   /// Returns a color corresponding to the demande state.
   static Color getColorByEtatId(String? etatId) {
-    if (etatId == null) return Colors.transparent;
-
-    // Define the color mappings
-    const errorColor = Color(0xffdc3545); // Red
-    const warningColor = Color(0xfff4c22b); // Yellow
-    const plannedColor = Color(0xfffd7e14); // Orange
-    const inProgressColor = Color(0xff20c997); // Green
-    const completedColor = Color(0xff1de9b6); // Teal
-
-    // Use the static const variables for comparison
     switch (etatId) {
+      case EN_COURS:
+        return const Color(0xFF64748B); // slate
       case ANNULATION_CLIENT:
-      case CONTACT_ERRONE:
-      case DOUBLON:
-      case INTERVENTION_BLOQUEE:
-      case BLOCAGE_INSTALLATION:
-        return errorColor;
+        return const Color(0xFFE5484D); // red
       case ATTENTE_RETOUR_CLIENT:
+        return const Color(0xFFF59E0B); // amber
       case CLIENT_INJOIGNABLE:
-        return warningColor;
-      case PLANIFIEE:
-        return plannedColor;
+        return const Color(0xFFF97316); // orange
+      case CONTACT_ERRONE:
+        return const Color(0xFFE11D48); // rose
+      case DOUBLON:
+        return const Color(0xFF9333EA); // purple
       case ATTENTE_ACTIVATION:
-      case INSTALLATION_EN_COURS:
-        return inProgressColor;
+        return const Color(0xFF0EA5E9); // sky
       case FIN_INSTALLATION:
-        return completedColor;
+        return const Color(0xFF16A34A); // green
+      case INTERVENTION_BLOQUEE:
+        return const Color(0xFFDC2626); // red
+      case INSTALLATION_EN_COURS:
+        return const Color(0xFF0D9488); // teal
+      case PLANIFIEE:
+        return const Color(0xFF6366F1); // indigo
+      case BLOCAGE_INSTALLATION:
+        return const Color(0xFFB91C1C); // dark red
       default:
-        return Colors.transparent; // Default color for unknown states
+        return const Color(0xFF94A3B8);
     }
+  }
+
+  /// Offer label for an offre_id, from the cached field options.
+  static final Map<String, String> _offreNames = {};
+  static String offreName(String? id) {
+    if (id == null || id.isEmpty) return "";
+    if (_offreNames.isEmpty) {
+      for (final g in readfileFieldOptions().fieldOptions) {
+        if (g.key == 'offre') {
+          for (final o in g.options) {
+            _offreNames[o.id] = o.name;
+          }
+        }
+      }
+    }
+    return _offreNames[id] ?? id;
   }
 
   static String? formatTimeOfDayToDateTimeString(TimeOfDay? timeOfDay) {

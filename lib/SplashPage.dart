@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:telcabo/DemandeList.dart';
 import 'package:telcabo/LoginWidget.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
 
 class SplashPage extends StatefulWidget {
   final Color backgroundColor = Colors.white;
@@ -45,117 +46,32 @@ class _SplashPageState extends State<SplashPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        child: Stack(
-          children: [
-            Container(
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: AssetImage("assets/bg_login.gif"),
-                    fit: BoxFit.cover,
-                  ),
-                )),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Center(
-                    child: FutureBuilder<String>(
-                      future: getVersionName(), // a Future<String> or null
-                      builder: (BuildContext context, AsyncSnapshot<String> snapshot) {
-                        switch (snapshot.connectionState) {
-                          case ConnectionState.none: return new Text('Press button to start');
-                          case ConnectionState.waiting: return new Text('Awaiting result...');
-                          default:
-                            if (snapshot.hasError)
-                              return Container();
-                            // return new Text('Error: ${snapshot.error}');
-                            else
-                              return Text(snapshot.data ?? "",
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.black,
-                                    backgroundColor: Colors.transparent,
-                                  letterSpacing: 2
-                                ),);
-                        }
-                      },
-                    ),
-                  ),
+        width: double.infinity,
+        decoration: const BoxDecoration(gradient: AppColors.brandGradient),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(flex: 3),
+              const BrandLogo(size: 96, light: true),
+              const SizedBox(height: 40),
+              const SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.6, color: Colors.white),
+              ),
+              const Spacer(flex: 4),
+              FutureBuilder<String>(
+                future: getVersionName(),
+                builder: (context, snapshot) => Text(
+                  snapshot.data ?? "",
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 12, letterSpacing: 1),
                 ),
-              ],
-            )
-          ],
-        ),
-      ),
-    );
-
-    return Scaffold(
-      body: InkWell(
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  flex: 7,
-                  child: Container(
-                      child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Image.asset(
-                        'assets/logo.png',
-                        width: MediaQuery.of(context).size.width / 1.4,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10.0),
-                      ),
-                      CircularProgressIndicator(),
-                    ],
-                  )),
-                ),
-                Expanded(
-                  child: Column(
-                    children: <Widget>[
-                      Container(
-                        height: 20,
-                      ),
-                      Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: <Widget>[
-                            Spacer(),
-                            FutureBuilder<String>(
-                              future: getVersionName(),
-                              // a Future<String> or null
-                              builder: (BuildContext context,
-                                  AsyncSnapshot<String> snapshot) {
-                                switch (snapshot.connectionState) {
-                                  case ConnectionState.none:
-                                    return new Text('Press button to start');
-                                  case ConnectionState.waiting:
-                                    return new Text('Awaiting result...');
-                                  default:
-                                    if (snapshot.hasError)
-                                      return Container();
-                                    // return new Text('Error: ${snapshot.error}');
-                                    else
-                                      return new Text(snapshot.data ?? "");
-                                }
-                              },
-                            ),
-                            Spacer(
-                              flex: 4,
-                            ),
-                            Text('Telcabo'),
-                            Spacer(),
-                          ])
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );
@@ -172,7 +88,7 @@ class _SplashPageState extends State<SplashPage> {
     String buildNumber = packageInfo.buildNumber;
 
     // return "${appName} ${packageName} ${version}  ${buildNumber}" ;
-    return "V: ${version}  Build: ${buildNumber}";
+    return "Version $version ($buildNumber)";
   }
 }
 

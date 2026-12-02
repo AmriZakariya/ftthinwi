@@ -20,6 +20,8 @@ import 'package:telcabo/Intervention_blockage.dart';
 import 'package:telcabo/NotificationExample.dart';
 import 'package:telcabo/Planification.dart';
 import 'package:telcabo/Tools.dart';
+import 'package:telcabo/ui/brand.dart';
+import 'package:telcabo/ui/demande_card.dart';
 import 'package:telcabo/custome/connectivity_check.dart';
 import 'package:telcabo/custome/response_get_list_users.dart';
 import 'package:telcabo/models/response_get_demandes.dart';
@@ -79,7 +81,7 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Scaffold(
       key: scaffoldKey,
-      backgroundColor: Tools.colorPrimary,
+      backgroundColor: AppColors.primaryDark,
       drawer: DrawerWidget(),
       endDrawer: EndDrawerFilterWidget(),
       onEndDrawerChanged: (isOpened) {
@@ -142,75 +144,69 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
               // Remove the top-level SingleChildScrollView and rely on ListView for performance.
               Column(
                 children: <Widget>[
-                  SizedBox(height: 50.0),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      TextButton.icon(
-                        icon: Icon(Icons.menu, color: Colors.white, size: 25),
-                        label: Row(
-                          children: [
-                            SizedBox(
-                              width: MediaQuery.of(context).size.width - 200,
-                              child: Text(
-                                getTitleText(),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 2,
-                                style: TextStyle(
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 18),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.menu_rounded,
+                                color: Colors.white, size: 28),
+                            onPressed: () =>
+                                scaffoldKey.currentState!.openDrawer(),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  AppBrand.name,
+                                  style: TextStyle(
+                                      color: Colors.white70, fontSize: 12.5),
+                                ),
+                                Text(
+                                  getTitleText(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 20.0),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                showDemandesDialog(context);
-                              },
-                              child: Tooltip(
-                                message: "Detail",
-                                child: Container(
-                                  padding: const EdgeInsets.only(top: 3),
-                                  width: 35,
-                                  height: 35,
-                                  decoration: BoxDecoration(
-                                      color: Tools.colorPrimary,
-                                      shape: BoxShape.circle),
-                                  child: Center(
-                                    child: FaIcon(
-                                      FontAwesomeIcons.circleInfo,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 20.0,
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                        onPressed: () {
-                          scaffoldKey.currentState!.openDrawer();
-                        },
+                          ),
+                          IconButton(
+                            tooltip: "Résumé",
+                            icon: const Icon(Icons.insights_rounded,
+                                color: Colors.white),
+                            onPressed: () => showDemandesDialog(context),
+                          ),
+                          IconButton(
+                            tooltip: "Rechercher",
+                            icon: const Icon(Icons.search_rounded,
+                                color: Colors.white, size: 26),
+                            onPressed: () =>
+                                scaffoldKey.currentState?.openEndDrawer(),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        color: Colors.white,
-                        iconSize: 28,
-                        icon: const Icon(Icons.filter_list),
-                        onPressed: () async {
-                          scaffoldKey.currentState?.openEndDrawer();
-                        },
-                      ),
-                    ],
+                    ),
                   ),
-                  SizedBox(height: 20.0),
                   Expanded(
                     child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius:
-                            BorderRadius.only(topLeft: Radius.circular(75.0)),
+                      decoration: const BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(28),
+                          topRight: Radius.circular(28),
+                        ),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(20.0),
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
                         child: FutureBuilder(
                           future: _initDemandesData,
                           builder:
@@ -238,351 +234,49 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
                                     if (demande == null)
                                       return SizedBox.shrink();
 
-                                    return Container(
-                                        margin: const EdgeInsets.only(
-                                            bottom: 8, left: 15),
-                                        decoration: BoxDecoration(
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Tools.getColorByEtatId(
-                                                      demande.etatId)
-                                                  .withOpacity(0.5),
-                                              spreadRadius: 1,
-                                              blurRadius: 1,
-                                              offset: Offset(0, 0),
-                                            ),
-                                          ],
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            // Header row
-                                            Container(
-                                              width: double.infinity,
-                                              height: 65,
-                                              decoration: BoxDecoration(
-                                                color: Tools.getColorByEtatId(
-                                                    demande.etatId),
-                                                borderRadius:
-                                                    BorderRadius.circular(20),
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  SizedBox(width: 8),
-                                                  Icon(Icons.person, size: 22),
-                                                  Expanded(
-                                                    child: Text(
-                                                      demande.consommateur ??
-                                                          '',
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        color: Colors.black,
-                                                        fontSize: 16.0,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  GestureDetector(
-                                                    onTap: () {
-                                                      Tools.selectedDemande =
-                                                          demande;
-                                                      Tools.currentStep =
-                                                          (demande.etape ?? 1) -
-                                                              1;
-                                                      currentStepValueNotifier
-                                                              .value =
-                                                          Tools.currentStep;
+                                    void select() {
+                                      Tools.selectedDemande = demande;
+                                      Tools.currentStep =
+                                          (demande.etape ?? 1) - 1;
+                                      currentStepValueNotifier.value =
+                                          Tools.currentStep;
+                                    }
 
-                                                      navigator.push(
-                                                        MaterialPageRoute(
-                                                          builder: (_) =>
-                                                              DetailIntervention(),
-                                                        ),
-                                                      );
-                                                    },
-                                                    child: Tooltip(
-                                                      message: "Voir",
-                                                      child: Container(
-                                                        width: 30,
-                                                        height: 30,
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: Tools
-                                                              .colorPrimary,
-                                                          shape:
-                                                              BoxShape.circle,
-                                                        ),
-                                                        child: Center(
-                                                          child: FaIcon(
-                                                            FontAwesomeIcons
-                                                                .solidEye,
-                                                            color: Colors.white,
-                                                            size: 15,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  SizedBox(width: 8),
-                                                  GestureDetector(
-                                                    onTap: () {
-                                                      Tools.selectedDemande =
-                                                          demande;
-                                                      Tools.currentStep =
-                                                          (demande.etape ?? 1) -
-                                                              1;
-                                                      currentStepValueNotifier
-                                                              .value =
-                                                          Tools.currentStep;
-
-                                                      navigator
-                                                          .push(
-                                                            MaterialPageRoute(
-                                                              builder: (_) =>
-                                                                  InterventionForm(
-                                                                isFromBlocage:
-                                                                    false,
-                                                              ),
-                                                            ),
-                                                          );
-                                                    },
-                                                    child: Tooltip(
-                                                      message: "Intervention",
-                                                      child: Container(
-                                                        width: 30,
-                                                        height: 30,
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: Tools
-                                                              .colorPrimary,
-                                                          shape:
-                                                              BoxShape.circle,
-                                                        ),
-                                                        child: Center(
-                                                          child: FaIcon(
-                                                            FontAwesomeIcons
-                                                                .screwdriver,
-                                                            color: Colors.white,
-                                                            size: 15,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  SizedBox(width: 8),
-                                                ],
-                                              ),
-                                            ),
-
-                                            // ExpansionTile for details
-                                            ExpansionTile(
-                                              tilePadding: EdgeInsets.zero,
-                                              childrenPadding:
-                                                  EdgeInsets.all(15.0),
-                                              title: Center(
-                                                  child:
-                                                      Icon(Icons.expand_more)),
-                                              trailing: SizedBox.shrink(),
-                                              children: [
-                                                GestureDetector(
-                                                  onTap: () {
-                                                    launch(
-                                                        "tel://0665501780,${demande.telMobile ?? ""}");
-                                                  },
-                                                  child: InfoItemWidget(
-                                                    iconData: Icons.phone,
-                                                    title: "Contact Client :",
-                                                    description:
-                                                        demande.telMobile ?? "",
-                                                    iconEnd: Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                              right: 5),
-                                                      child: FaIcon(
-                                                        FontAwesomeIcons
-                                                            .phoneVolume,
-                                                        size: 22,
-                                                        color:
-                                                            Tools.colorPrimary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData: Icons.list,
-                                                  title: "CASE ID : ",
-                                                  description:
-                                                      demande.parent ?? "",
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData: Icons.list,
-                                                  title: "Référence  : ",
-                                                  description:
-                                                      demande.numero ?? "",
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData: Icons.list,
-                                                  title: "Description : ",
-                                                  description:
-                                                      demande.description ?? "",
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData: Icons.list,
-                                                  title: "Offre tarifaire : ",
-                                                  description:
-                                                      demande.offreId ?? "",
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData:
-                                                      Icons.location_city_sharp,
-                                                  icon: FaIcon(
-                                                    FontAwesomeIcons.city,
-                                                    size: 18,
-                                                  ),
-                                                  title: "Adresse :",
-                                                  description: demande
-                                                          .adresseComplement1 ??
-                                                      "",
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData: Icons.list_alt,
-                                                  icon: FaIcon(
-                                                    FontAwesomeIcons
-                                                        .signHanging,
-                                                    size: 18,
-                                                  ),
-                                                  title: "Plaque :",
-                                                  description:
-                                                      demande.plaqueName ?? "",
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                InfoItemWidget(
-                                                  iconData: Icons
-                                                      .edit_attributes_sharp,
-                                                  title: "Etat :",
-                                                  description: (demande
-                                                              .etatName ??
-                                                          "") +
-                                                      (demande.etatId == "11"
-                                                          ? " ( ${demande.dateRdv} )"
-                                                          : ""),
-                                                ),
-                                                SizedBox(height: 20.0),
-                                                Divider(),
-                                                SizedBox(height: 20.0),
-                                                Center(
-                                                  child: Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      if (Tools.roleId == "1")
-                                                        AdminUserAffectation(
-                                                          demande: demande,
-                                                          currentUser:
-                                                              demande.userId,
-                                                          userList:
-                                                              Tools.userList,
-                                                        ),
-                                                      DemandeBottomActionButton(
-                                                        text: "voir",
-                                                        backgroundColor:
-                                                            Colors.blue,
-                                                        icon: Icons
-                                                            .remove_red_eye,
-                                                        onPressed: () {
-                                                          Tools.selectedDemande =
-                                                              demande;
-                                                          Tools.currentStep =
-                                                              (demande.etape ??
-                                                                      1) -
-                                                                  1;
-                                                          navigator.push(
-                                                            MaterialPageRoute(
-                                                              builder: (_) =>
-                                                                  DetailIntervention(),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
-                                                      DemandeBottomActionButton(
-                                                        text: "Planifier",
-                                                        backgroundColor:
-                                                            Colors.green,
-                                                        icon: Icons.date_range,
-                                                        onPressed: () {
-                                                          Tools.selectedDemande =
-                                                              demande;
-                                                          Tools.currentStep =
-                                                              (demande.etape ??
-                                                                      1) -
-                                                                  1;
-                                                          navigator.push(
-                                                            MaterialPageRoute(
-                                                              builder: (_) =>
-                                                                  PlanificationForm(),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
-                                                      DemandeBottomActionButton(
-                                                        text: "Annuler",
-                                                        backgroundColor:
-                                                            Colors.red,
-                                                        icon: Icons.cancel,
-                                                        onPressed: () {
-                                                          Tools.selectedDemande =
-                                                              demande;
-                                                          Tools.currentStep =
-                                                              (demande.etape ??
-                                                                      1) -
-                                                                  1;
-                                                          navigator.push(
-                                                            MaterialPageRoute(
-                                                              builder: (_) =>
-                                                                  AnnulationForm(),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
-                                                      DemandeBottomActionButton(
-                                                        text: "Intervention",
-                                                        backgroundColor:
-                                                            Colors.teal,
-                                                        icon: FontAwesomeIcons
-                                                            .screwdriver.data,
-                                                        onPressed: () {
-                                                          Tools.selectedDemande =
-                                                              demande;
-                                                          Tools.currentStep =
-                                                              (demande.etape ??
-                                                                      1) -
-                                                                  1;
-                                                          navigator.push(
-                                                            MaterialPageRoute(
-                                                              builder: (_) =>
-                                                                  InterventionForm(
-                                                                isFromBlocage:
-                                                                    false,
-                                                              ),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ));
+                                    return DemandeCard(
+                                      demande: demande,
+                                      onView: () {
+                                        select();
+                                        navigator.push(MaterialPageRoute(
+                                            builder: (_) =>
+                                                DetailIntervention()));
+                                      },
+                                      onIntervention: () {
+                                        select();
+                                        navigator.push(MaterialPageRoute(
+                                            builder: (_) => InterventionForm(
+                                                isFromBlocage: false)));
+                                      },
+                                      onPlanifier: () {
+                                        select();
+                                        navigator.push(MaterialPageRoute(
+                                            builder: (_) =>
+                                                PlanificationForm()));
+                                      },
+                                      onAnnuler: () {
+                                        select();
+                                        navigator.push(MaterialPageRoute(
+                                            builder: (_) => AnnulationForm()));
+                                      },
+                                      onCall: () => launch(
+                                          "tel://0665501780,${demande.telMobile}"),
+                                      adminSection: Tools.roleId == "1"
+                                          ? AdminUserAffectation(
+                                              demande: demande,
+                                              currentUser: demande.userId,
+                                              userList: Tools.userList,
+                                            )
+                                          : null,
+                                    );
                                   },
                                 ),
                               ),
@@ -825,105 +519,169 @@ class _DemandeListState extends State<DemandeList> with WidgetsBindingObserver {
   }
 
   String getTitleText() {
+    // Count what is actually displayed (state filter + search), not the
+    // whole cached list.
+    final count = demandesList?.demandes?.length ??
+        Tools.demandesListSaved?.demandes?.length ??
+        0;
     if (Tools.currentDemandesEtatFilter.isNotEmpty) {
-      String currentFilterEtatName = Tools.etats.firstWhere(
+      final name = Tools.etats.firstWhere(
             (etat) => etat["etat"] == Tools.currentDemandesEtatFilter,
             orElse: () => {"title": ""},
           )["title"] ??
           "";
-
-      return "Demandes ${currentFilterEtatName} (${Tools.demandesListSaved?.demandes?.where((element) {
-        return Tools.currentDemandesEtatFilter == element.etatId;
-      }).length})";
+      return "$name ($count)";
     }
-
-    return "Liste demandes (${Tools.demandesListSaved?.demandes?.length ?? 0})";
+    return "Mes demandes ($count)";
   }
 
+  /// Dashboard bottom sheet: KPIs and per-state distribution.
   void showDemandesDialog(BuildContext context) {
-    showDialog(
+    final all = Tools.demandesListSaved?.demandes ?? [];
+    int count(List<String> ids) =>
+        all.where((d) => ids.contains(d.etatId)).length;
+    final kpis = [
+      ("Total", all.length, AppColors.primary, Icons.inbox_rounded),
+      ("Planifiées", count([Tools.PLANIFIEE]), Tools.getColorByEtatId(Tools.PLANIFIEE), Icons.event_rounded),
+      ("Terminées", count([Tools.FIN_INSTALLATION, Tools.ATTENTE_ACTIVATION]), Tools.getColorByEtatId(Tools.FIN_INSTALLATION), Icons.task_alt_rounded),
+      ("Bloquées", count([Tools.BLOCAGE_INSTALLATION, Tools.INTERVENTION_BLOQUEE]), Tools.getColorByEtatId(Tools.BLOCAGE_INSTALLATION), Icons.block_rounded),
+    ];
+    final maxCount = Tools.etats
+        .map((e) => count([e["etat"]!]))
+        .fold<int>(1, (m, c) => c > m ? c : m);
+
+    showModalBottomSheet(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          backgroundColor: Colors.grey[850],
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-          ),
-          title: Text(
-            'Demandes Information',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Open Sans',
-              letterSpacing: 1.3,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (context, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(4)),
+              ),
             ),
-            textAlign: TextAlign.center,
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 16),
+            const Text("Tableau de bord",
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text)),
+            const SizedBox(height: 4),
+            Text("Situation de ${Tools.userName}",
+                style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 16),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.6,
               children: [
-                Divider(
-                  color: Colors.white,
-                  thickness: 1,
-                ),
-                _buildInfoRow(
-                  title: 'Demandes disponibles',
-                  value: "${Tools.demandesListSaved?.demandes?.length ?? 0}",
-                ),
-                ...Tools.etats
-                    .map((etat) => _buildInfoRow(
-                          title: etat["title"]!,
-                          value:
-                              "${Tools.demandesListSaved?.demandes?.where((element) => element.etatId == etat["etat"]).length ?? 0}",
-                        ))
-                    .toList(),
+                for (final k in kpis)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Icon(k.$4, color: k.$3),
+                        Text("${k.$2}",
+                            style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.text)),
+                        Text(k.$1,
+                            style: const TextStyle(color: AppColors.muted)),
+                      ],
+                    ),
+                  ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: Text(
-                'Quitter',
-                style: TextStyle(color: Colors.white),
+            const SizedBox(height: 22),
+            const Text("Répartition par état",
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                children: [
+                  for (final e in Tools.etats)
+                    _buildInfoRow(
+                      title: e["title"]!,
+                      value: count([e["etat"]!]),
+                      max: maxCount,
+                      color: Tools.getColorByEtatId(e["etat"]),
+                    ),
+                ],
               ),
             ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Widget _buildInfoRow({required String title, required String value}) {
+  Widget _buildInfoRow({
+    required String title,
+    required int value,
+    required int max,
+    required Color color,
+  }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          SizedBox(
+            width: 140,
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: AppColors.text)),
+          ),
           Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontFamily: 'Open Sans',
-                letterSpacing: 1.1,
-                fontSize: 14,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: value / max,
+                minHeight: 10,
+                color: color,
+                backgroundColor: color.withValues(alpha: 0.10),
               ),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              color: Colors.lightGreenAccent,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Open Sans',
-              letterSpacing: 1.1,
-              fontSize: 14,
-            ),
+          SizedBox(
+            width: 32,
+            child: Text("$value",
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: AppColors.text)),
           ),
         ],
       ),
@@ -961,13 +719,13 @@ class _AdminUserAffectationState extends State<AdminUserAffectation> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "Affecter un utilisateur",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          const Text(
+            "Technicien affecté",
+            style: TextStyle(color: AppColors.muted, fontSize: 13),
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
@@ -977,11 +735,9 @@ class _AdminUserAffectationState extends State<AdminUserAffectation> {
                 ? _selectedUser
                 : null,
             hint: const Text("Non affectée"),
-            decoration: InputDecoration(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            decoration: const InputDecoration(
+              isDense: true,
+              prefixIcon: Icon(Icons.engineering_outlined),
             ),
             onChanged: (String? newValue) async {
               if (newValue == null) return;
@@ -1082,7 +838,7 @@ class EndDrawerFilterWidget extends StatelessWidget {
               //   image: AssetImage("assets/bg_home.jpeg"),
               //   fit: BoxFit.cover,
               // ),
-              color: Tools.colorBackground),
+              color: AppColors.background),
           child: SingleChildScrollView(
             child: Column(
               children: [
@@ -1140,11 +896,7 @@ class SearchFieldFormWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-        ),
+        inputDecorationTheme: AppTheme.inputDecoration,
       ),
       child: BlocProvider(
         create: (context) => SearchFIeldsFormBloc(),
@@ -1191,77 +943,54 @@ class SearchFieldFormWidget extends StatelessWidget {
                   physics: const ClampingScrollPhysics(),
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
+                      const Text("Rechercher",
+                          style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.text)),
+                      const SizedBox(height: 4),
+                      const Text("Filtrer les demandes par critère",
+                          style: TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 20),
                       TextFieldBlocBuilder(
                         textFieldBloc: formBloc.client,
                         decoration: const InputDecoration(
                           labelText: 'Client',
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.only(top: 10, left: 12),
-                            child: FaIcon(
-                              FontAwesomeIcons.solidUser,
-                            ),
-                          ),
+                          prefixIcon: Icon(Icons.person_search_outlined),
                         ),
                       ),
                       TextFieldBlocBuilder(
                         textFieldBloc: formBloc.etatDemande,
                         decoration: const InputDecoration(
-                          labelText: 'Etat demande ',
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.only(top: 10, left: 12),
-                            child: FaIcon(
-                              FontAwesomeIcons.list,
-                              // size: 18,
-                            ),
-                          ),
+                          labelText: 'État de la demande',
+                          prefixIcon: Icon(Icons.label_outline_rounded),
                         ),
                       ),
                       TextFieldBlocBuilder(
                         textFieldBloc: formBloc.contactClient,
                         decoration: const InputDecoration(
-                          labelText: 'Contact Client',
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.only(top: 10, left: 12),
-                            child: FaIcon(
-                              FontAwesomeIcons.phone,
-                              // size: 18,
-                            ),
-                          ),
+                          labelText: 'Téléphone client',
+                          prefixIcon: Icon(Icons.phone_outlined),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 20),
-                        child: ElevatedButton.icon(
-                          icon: Icon(
-                            Icons.filter_list,
-                            size: 24.0,
-                          ),
-                          onPressed: () {
-                            print("cliick");
-                            // formBloc.readJson();
-                            // formBloc.fileTraitementList.writeAsStringSync("");
-
-                            formBloc.submit();
-                          },
-                          label: const Text(
-                            'Filtrer',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 18.0,
-                              wordSpacing: 12,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            // shape: CircleBorder(),
-
-                            minimumSize: Size(280, 50),
-                            // primary: Tools.colorPrimary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: new BorderRadius.circular(30.0),
-                            ),
-                          ),
-                        ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.search_rounded),
+                        onPressed: () => formBloc.submit(),
+                        label: const Text('Rechercher'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          formBloc.client.updateValue("");
+                          formBloc.etatDemande.updateValue("");
+                          formBloc.contactClient.updateValue("");
+                          formBloc.submit();
+                        },
+                        label: const Text('Effacer les critères'),
                       ),
                     ],
                   ),
